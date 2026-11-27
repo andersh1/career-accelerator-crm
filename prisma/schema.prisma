@@ -89,6 +89,38 @@ model CoachingNote {
   updatedAt DateTime @updatedAt
 }
 
+/// A note from a coach that the FELLOW READS.
+///
+/// Deliberately its own table rather than a flag on CoachingNote. CoachingNote
+/// is the coach-only boundary and nothing in it ever reaches a Fellow; every
+/// row HERE is written to be read by them, so a note cannot leak because
+/// somebody set a flag the wrong way round.
+///
+/// moduleId is NULLABLE on purpose, and that is the whole point of the table.
+/// The session write-up is one row per module and overwrites itself, so a
+/// coaching call that belonged to no week had to be filed under one anyway,
+/// replacing whatever was already there. These are additive and a module tag
+/// is optional.
+model CoachNote {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The admin who wrote it. Shown to the Fellow as the sender.
+  authorId   String
+  /// Tag a module when the note belongs to one, leave it off when it does not.
+  moduleId   String?
+  module     Module?   @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  content    String
+  /// When the conversation happened, which is not when it was typed up. Same
+  /// reasoning as CoachingNote.occurredAt. Null means nobody said.
+  occurredAt DateTime? @db.Timestamptz(6)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @default(now()) @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([moduleId])
+}
+
 model Cohort {
   id        String           @id @default(cuid())
   name      String
@@ -363,6 +395,16 @@ model CohortSession {
   /// the two class titles with "and", which is accurate and reads like nobody
   /// wrote it. A week's theme is part of the curriculum, like the rest.
   weekTheme    String?
+  /// THE BEATS OF THIS CLASS, with minutes. Facilitator-facing, never shown to
+  /// a student.
+  ///
+  /// Dan's map writes a workshop as a run of beats: "Course overview (12),
+  /// Julia by Zoom (5), what is required (5), meet your group (15)". That is
+  /// what he teaches from and what a deck is built from, so it lives here as
+  /// structure rather than as prose in a spreadsheet cell.
+  ///
+  /// [{ minutes, title, what, onScreen?, room? }]
+  plan         Json?
 
   attendance SessionAttendance[]
   createdAt  DateTime @default(now())
@@ -1043,6 +1085,7 @@ model Module {
   weeklyCheckins    WeeklyCheckin[]
   hotSeatSessions   HotSeatSession[]
   liveSessions LiveSession[]
+  coachNotes        CoachNote[]
 }
 
 model Note {
@@ -1582,6 +1625,7 @@ model User {
   progress             Progress[]
   notes                Note[]
   coachingNotes        CoachingNote[]
+  coachNotes           CoachNote[]
   worksheetResponses   WorksheetResponse[]
   surveyResponses      SurveyResponse[]
   growthBatteries      GrowthBattery[]

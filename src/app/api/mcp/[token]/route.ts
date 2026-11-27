@@ -111,6 +111,21 @@ const TOOLS = [
     },
   },
   {
+    name: "push_coach_note",
+    description: "Send a Fellow a one-off note in the LMS — a follow-up after a call, something they should do this week, anything that is NOT assignment feedback. It lands on their 1-on-1 Sessions page with a notification, alongside the session write-ups. Unlike push_call_writeup this is ADDITIVE and the module tag is OPTIONAL: it never overwrites an earlier note, and a conversation that belonged to no module can stay that way. TWO STEPS, ALWAYS: call it first WITHOUT `confirm` and you get a preview back that sends nothing — it names the Fellow, the module tag if any, and the note. Show that preview to the user and get their go-ahead before calling again with confirm: true. Never confirm on the user's behalf. Use push_call_writeup instead for the formal post-session write-up of a module's 1-on-1, and save_note with destination 'coach' for something the Fellow must NOT see.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        studentQuery: { type: "string", description: "Fellow's name or email" },
+        note: { type: "string", description: "The note, in the coach's voice. The Fellow reads this exactly as written." },
+        moduleNumber: { type: "number", description: "Optional. Tag a module (1-8) only when the note is about one. Leave it out for a general note." },
+        occurredAt: { type: "string", description: "Optional YYYY-MM-DD, when the conversation happened if it was not today." },
+        confirm: { type: "boolean", description: "Omit on the first call. Only pass true after the user has seen the preview and said yes." },
+      },
+      required: ["studentQuery", "note"],
+    },
+  },
+  {
     name: "send_assignment_feedback",
     description: "Send your feedback on a Fellow's assignment. This REACHES THE FELLOW: it emails them, notifies them in the LMS, and lands on their CRM record — so send it when the words are final, not as a draft. TWO STEPS, ALWAYS: call it first WITHOUT `confirm` and you get a preview back that sends nothing — it names the Fellow, the module number and title, the assignment it matched and the first line of your note. Show that preview to the user and get their go-ahead before calling again with confirm: true. Never pass confirm on the first call, and never confirm on the user's behalf: the module number is the field nobody can check after the email has gone, and a note posted to the wrong module cannot be unsent. Feedback is kept as numbered rounds, so sending again after they revise adds round 2 rather than overwriting round 1. Use `get_student` first if you want to read what you said last time, and `retract_assignment_feedback` if a round went out wrong.",
     inputSchema: {
@@ -1349,6 +1364,71 @@ async function runTool(
       },
     }).catch(() => {});
     return JSON.stringify({ ok: true, sentTo: u.name, module: mod.number, updated: !!existing, note: "The student sees it on their 1-on-1 Sessions page and gets an in-app notification." });
+  }
+
+  if (name === "push_coach_note") {
+    const u = await findStudent(String(input.studentQuery ?? ""));
+    if (!u) return JSON.stringify({ error: "No student matched that name/email" });
+    const note = String(input.note ?? "").trim();
+    if (!note) return JSON.stringify({ error: "The note is empty" });
+
+    // The module tag is optional, but a number that matches nothing is a
+    // mistake worth refusing: the Fellow would get an untagged note and
+    // nobody would know the tag had been dropped.
+    let mod: { id: string; number: number; title: string } | null = null;
+    if (input.moduleNumber != null && input.moduleNumber !== "") {
+      const n = Number(input.moduleNumber);
+      mod = await prisma.module.findFirst({ where: { number: n }, select: { id: true, number: true, title: true } });
+      if (!mod) return JSON.stringify({ error: `No module numbered ${input.moduleNumber} — use 1-8, or leave it out for a general note.` });
+    }
+
+    const when = typeof input.occurredAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.occurredAt)
+      ? new Date(`${input.occurredAt}T12:00:00-04:00`)
+      : null;
+
+    // STEP ONE: a preview that sends nothing. The module tag is the field
+    // nobody can check after the fact, so it is named back explicitly.
+    if (input.confirm !== true) {
+      return JSON.stringify({
+        preview: true,
+        sent: false,
+        to: `${u.name ?? u.email}`,
+        tag: mod ? `Module ${mod.number}: ${mod.title}` : "No module (general note)",
+        happened: when ? when.toISOString().slice(0, 10) : "today",
+        note,
+        whatHappensNext: "They see this on their 1-on-1 Sessions page and get a notification. No email.",
+        toSend: "Show this preview to the user. Call again with confirm: true only after they say yes.",
+      });
+    }
+
+    const created = await prisma.coachNote.create({
+      data: { userId: u.id, authorId: admin.id, moduleId: mod?.id ?? null, content: note, occurredAt: when },
+    });
+    await prisma.notification.create({
+      data: {
+        userId: u.id,
+        type: "COACHING_NOTE",
+        title: mod ? `Your coach sent you a note on Module ${mod.number}` : "Your coach sent you a note",
+        body: "Open your 1-on-1 Sessions page to read it.",
+        href: "/1on1",
+      },
+    }).catch(() => {});
+    await prisma.lead.findFirst({ where: { enrolledUserId: u.id }, select: { id: true } })
+      .then(lead => lead && prisma.leadActivity.create({
+        data: {
+          leadId: lead.id,
+          type: "NOTE",
+          content: `🗒️ Coach note sent to ${u.name ?? "student"}${mod ? ` (Module ${mod.number})` : ""}:\n\n${note}`,
+          moduleNumber: mod?.number ?? null,
+        },
+      }))
+      .catch(() => {});
+
+    return JSON.stringify({
+      ok: true, sent: true, noteId: created.id, sentTo: u.name,
+      tag: mod ? `Module ${mod.number}` : "general",
+      note: "On their 1-on-1 Sessions page now, with a notification. Earlier notes were not touched.",
+    });
   }
 
   if (name === "create_task") {
