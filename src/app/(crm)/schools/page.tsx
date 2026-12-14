@@ -83,7 +83,9 @@ export default function SchoolsPage() {
 
       <div className="space-y-3">
         {rows?.map((r) => (
-          <div key={r.id} className="rounded-2xl border p-5 flex items-center gap-4" style={{ borderColor: LINE, background: "#fff" }}>
+          <Link key={r.id} href={`/schools/${r.slug}`}
+            className="rounded-2xl border p-5 flex items-center gap-4 transition-colors hover:bg-slate-50"
+            style={{ borderColor: LINE, background: "#fff" }}>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold truncate" style={{ color: INK }}>{r.name}</p>
               <code className="text-xs" style={{ color: FAINT }}>/{r.slug}</code>
@@ -99,7 +101,7 @@ export default function SchoolsPage() {
                 {r.missing.length} still needed
               </span>
             )}
-          </div>
+          </Link>
         ))}
       </div>
     </div>
