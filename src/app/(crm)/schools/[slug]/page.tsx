@@ -43,6 +43,17 @@ type SchoolPatch = Omit<Partial<School>, "course" | "contact" | "brand"> & {
   brand?: Partial<School["brand"]>;
 };
 
+/**
+ * Where the partner pages are served from.
+ *
+ * A hardcoded production URL is wrong on a preview build: the branch's own LMS
+ * preview has the route and production does not until the branch is merged, so
+ * the Preview button would send you to a 404 on the very deployment you are
+ * testing. Set NEXT_PUBLIC_LMS_BASE_URL on a preview deployment to point at
+ * that branch's LMS preview; production needs nothing.
+ */
+const LMS_BASE = (process.env.NEXT_PUBLIC_LMS_BASE_URL ?? "https://lms.vantagecareer.co").replace(/\/$/, "");
+
 const field = { width: "100%", padding: "10px 12px", fontSize: 14, borderRadius: 12, border: `1px solid ${LINE}`, outline: "none" } as const;
 
 export default function SchoolDetailPage() {
@@ -168,7 +179,7 @@ export default function SchoolDetailPage() {
             <code>/{data.slug}</code> · {data.publishedAt ? "published" : "not published"}
           </p>
         </div>
-        <a href={`https://lms.vantagecareer.co/${data.slug}`} target="_blank" rel="noreferrer"
+        <a href={`${LMS_BASE}/${data.slug}`} target="_blank" rel="noreferrer"
           className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-xl border shrink-0 hover:bg-slate-50"
           style={{ borderColor: LINE, color: INK }}>
           <ExternalLink size={14} /> Preview
