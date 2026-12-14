@@ -7,7 +7,7 @@ import {
   Kanban, TrendingUp, Settings, LogOut, Menu, X,
   CheckSquare, Search, Mail, LifeBuoy, LayoutDashboard, Zap,
   UserRound, UsersRound, GraduationCap, AlertCircle, BookOpen,
-  ExternalLink, Handshake, Trophy, Tag, Share2, Calendar, Sparkles, ChevronRight, ListChecks, Building2, Layers } from "lucide-react";
+  ExternalLink, Handshake, Trophy, Tag, Share2, Calendar, Sparkles, ChevronRight, ListChecks, Building2, Layers, Landmark } from "lucide-react";
 import GlobalSearch from "@/components/crm/GlobalSearch";
 import NotificationBell from "@/components/crm/NotificationBell";
 import HelpBeacon from "@/components/crm/HelpBeacon";
@@ -36,13 +36,16 @@ const baseNav = [
   { href: "/partnerships/organizations", label: "Organizations", icon: Building2, adminOnly: false },
   { href: "/partnerships/deals",    label: "Deals",    icon: Handshake,   adminOnly: false },
   { href: "/partnerships/contacts", label: "Contacts", icon: UserRound,   adminOnly: false },
+  // University partners: the record a school's landing page, emails and info
+  // sessions are all produced from. Admin only, because it is public-facing copy.
+  { href: "/schools",               label: "Schools",  icon: Landmark,    adminOnly: true },
 ];
 
 const NAV_SECTIONS = [
   { label: "CRM",          keys: ["/home", "/ask", "/pipeline", "/students", "/cohorts", "/content", "/leads", "/tickets"] },
   { label: "Outreach",    keys: ["/tasks", "/sequences", "/blast"] },
   { label: "Growth",      keys: ["/events", "/referrals", "/promo-codes"] },
-  { label: "Partnerships", keys: ["/partnerships/organizations", "/partnerships/deals", "/partnerships/contacts"] },
+  { label: "Partnerships", keys: ["/partnerships/organizations", "/partnerships/deals", "/partnerships/contacts", "/schools"] },
   { label: "Admin",       keys: ["/outcomes", "/analytics", "/issues", "/team", "/automation"], adminOnly: true },
 ];
 

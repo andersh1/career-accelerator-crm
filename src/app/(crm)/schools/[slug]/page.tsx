@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft, Loader2, Check, CalendarPlus, Plus, Trash2, ExternalLink, TriangleAlert, Globe,
-  Download, Palette,
+  Download, Palette, Mail, Copy,
 } from "lucide-react";
 import type { School } from "@/lib/school";
 import BrandPicker, { type BrandPull } from "@/components/crm/BrandPicker";
@@ -52,6 +52,8 @@ export default function SchoolDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+
+  const [copied, setCopied] = useState<string | null>(null);
 
   const [pull, setPull] = useState<BrandPull | null>(null);
   const [pulling, setPulling] = useState(false);
@@ -97,6 +99,22 @@ export default function SchoolDetailPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save.");
     } finally { setSaving(false); }
+  }
+
+  function copy(what: string, value: string) {
+    void navigator.clipboard.writeText(value).then(() => {
+      setCopied(what);
+      setTimeout(() => setCopied((c) => (c === what ? null : c)), 1800);
+    });
+  }
+
+  /** The logo as a file, because the brand kit's form takes an upload. */
+  function downloadLogo() {
+    if (!draft?.logo) return;
+    const a = document.createElement("a");
+    a.href = draft.logo;
+    a.download = `${data?.slug ?? "school"}-logo${draft.logo.includes("image/svg") ? ".svg" : ".png"}`;
+    a.click();
   }
 
   async function pullBrand() {
@@ -339,6 +357,44 @@ export default function SchoolDetailPage() {
           <p className="text-sm" style={{ color: "#7c4a07" }}>{error}</p>
         </div>
       )}
+
+      {/* Co-branded emails. A transfer, not a sync: see the partner route for why. */}
+      <div className="rounded-2xl border p-5 mb-4" style={{ borderColor: LINE, background: "#fff" }}>
+        <div className="flex items-center gap-2 mb-1">
+          <Mail size={15} style={{ color: GREEN }} />
+          <p className="text-sm font-semibold" style={{ color: INK }}>Co-branded emails</p>
+        </div>
+        <p className="text-xs mb-4" style={{ color: MUTED }}>
+          The brand kit keeps its partners in your browser, so nothing here can write to it directly.
+          These are the three things its &ldquo;Add partner&rdquo; form asks for, taken from this record so
+          you are not pulling the same brand twice.
+        </p>
+
+        <div className="space-y-2">
+          {([
+            ["Name", draft.name],
+            ["Colour", draft.color ?? "not picked yet"],
+            ["Logo already shows the name", draft.logoHasName ? "Yes" : "No"],
+          ] as const).map(([k, v]) => (
+            <div key={k} className="flex items-center gap-3 p-3 rounded-xl" style={{ background: SURFACE }}>
+              <span className="text-xs font-semibold w-48 shrink-0" style={{ color: MUTED }}>{k}</span>
+              <span className="text-sm flex-1 truncate" style={{ color: INK }}>{v}</span>
+              <button type="button" onClick={() => copy(k, String(v))}
+                className="inline-flex items-center gap-1 text-xs font-semibold shrink-0"
+                style={{ color: copied === k ? GREEN : FAINT }}>
+                {copied === k ? <Check size={12} /> : <Copy size={12} />}
+                {copied === k ? "Copied" : "Copy"}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <button type="button" onClick={downloadLogo} disabled={!draft.logo}
+          className="w-full py-2.5 rounded-xl text-sm font-semibold border mt-3 disabled:opacity-50 hover:bg-slate-50"
+          style={{ borderColor: LINE, color: INK }}>
+          {draft.logo ? "Download the logo to upload there" : "Pick a logo first"}
+        </button>
+      </div>
 
       {/* Publishing, refused while a fact is missing */}
       <div className="rounded-2xl border p-5" style={{ borderColor: LINE, background: ready ? TINT : SURFACE }}>
