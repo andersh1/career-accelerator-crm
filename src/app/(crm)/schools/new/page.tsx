@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Loader2, Check, Download, Building2, TriangleAlert } from "lucide-react";
 import { schoolFromBrandPull, slugify, type BrandPull, type School } from "@/lib/school";
+import BrandPicker, { type BrandPull as PickerPull } from "@/components/crm/BrandPicker";
 
 const INK = "#14211f";
 const MUTED = "#5a6663";
@@ -25,11 +26,9 @@ const GREEN = "#086c64";
 const TINT = "#edf5f4";
 const SURFACE = "#f1efe8";
 
-type Pull = BrandPull & {
-  name: string;
-  fonts: { name: string; google: boolean }[];
-  notes: string[];
-};
+// One definition, in BrandPicker. It is a superset of school.ts's BrandPull,
+// so the same object feeds the picker and schoolFromBrandPull without a cast.
+type Pull = PickerPull;
 
 export default function NewSchoolPage() {
   const router = useRouter();
@@ -42,6 +41,8 @@ export default function NewSchoolPage() {
 
   const [pull, setPull] = useState<Pull | null>(null);
   const [color, setColor] = useState<string | null>(null);
+  const [logo, setLogo] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,12 +78,19 @@ export default function NewSchoolPage() {
     setSaving(true);
     setError(null);
     try {
+      const base = schoolFromBrandPull(
+        { name, collegeName: collegeName || null, termLabel, slug: effectiveSlug },
+        pull,
+      );
       const profile: School = {
-        ...schoolFromBrandPull(
-          { name, collegeName: collegeName || null, termLabel, slug: effectiveSlug },
-          pull,
-        ),
+        ...base,
         color,
+        logo,
+        // The chosen hero photo leads the list the page reads, so picking one
+        // here is what the page shows rather than whichever the pull ranked first.
+        brand: photo
+          ? { ...base.brand, photos: [photo, ...(base.brand.photos ?? []).filter((x) => x !== photo)] }
+          : base.brand,
       };
       const res = await fetch("/api/crm/schools", {
         method: "POST",
@@ -141,7 +149,7 @@ export default function NewSchoolPage() {
             className="flex-1 py-3 rounded-xl text-sm font-semibold text-white" style={{ background: GREEN }}>
             All schools
           </button>
-          <button onClick={() => { setDone(null); setPull(null); setName(""); setWebsite(""); setCollegeName(""); setSlug(""); setColor(null); }}
+          <button onClick={() => { setDone(null); setPull(null); setName(""); setWebsite(""); setCollegeName(""); setSlug(""); setColor(null); setLogo(null); setPhoto(null); }}
             className="flex-1 py-3 rounded-xl text-sm font-semibold border hover:bg-slate-50" style={{ borderColor: LINE, color: INK }}>
             Add another
           </button>
@@ -210,46 +218,17 @@ export default function NewSchoolPage() {
       </div>
 
       {pull && (
-        <div className="rounded-2xl border p-5 space-y-5 mb-4" style={{ borderColor: LINE, background: "#fff" }}>
-          <div className="flex items-center gap-2">
+        <div className="rounded-2xl border p-5 mb-4" style={{ borderColor: LINE, background: "#fff" }}>
+          <div className="flex items-center gap-2 mb-4">
             <Building2 size={15} style={{ color: GREEN }} />
             <p className="text-sm font-semibold" style={{ color: INK }}>What their site says</p>
           </div>
-
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: FAINT }}>
-              Brand colour · pick the one they lead with
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {pull.colors.brand.slice(0, 8).map((c) => (
-                <button key={c.hex} onClick={() => setColor(c.hex)} title={c.hex}
-                  className="w-11 h-11 rounded-xl border-2 transition-all"
-                  style={{ background: c.hex, borderColor: color === c.hex ? INK : "transparent", transform: color === c.hex ? "scale(1.06)" : undefined }} />
-              ))}
-            </div>
-            <p className="text-xs mt-2" style={{ color: color ? MUTED : "#b45309" }}>
-              {color ? `Leading with ${color}.` : "Nothing picked yet, so the page falls back to Vantage green."}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: FAINT }}>Type</p>
-              <p className="text-sm" style={{ color: INK }}>{pull.headingFont ?? "not found"}</p>
-              <p className="text-xs" style={{ color: MUTED }}>body: {pull.bodyFont ?? "not found"}</p>
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: FAINT }}>Found</p>
-              <p className="text-sm" style={{ color: INK }}>{pull.logos.length} logo candidates, {pull.photos.length} photos</p>
-              <p className="text-xs" style={{ color: MUTED }}>
-                Photos stay linked to their site, never copied, until we have written permission.
-              </p>
-            </div>
-          </div>
-
-          {pull.notes?.length > 0 && (
-            <p className="text-xs" style={{ color: MUTED }}>{pull.notes.join(" · ")}</p>
-          )}
+          <BrandPicker
+            pull={pull}
+            color={color} onColor={setColor}
+            logo={logo} onLogo={setLogo}
+            photo={photo} onPhoto={setPhoto}
+          />
         </div>
       )}
 

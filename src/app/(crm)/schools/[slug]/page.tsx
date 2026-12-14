@@ -14,8 +14,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft, Loader2, Check, CalendarPlus, Plus, Trash2, ExternalLink, TriangleAlert, Globe,
+  Download, Palette,
 } from "lucide-react";
 import type { School } from "@/lib/school";
+import BrandPicker, { type BrandPull } from "@/components/crm/BrandPicker";
 
 const INK = "#14211f";
 const MUTED = "#5a6663";
@@ -35,9 +37,10 @@ type Data = {
   missing: { label: string; owner: string }[]; sessions: Session[];
 };
 
-type SchoolPatch = Omit<Partial<School>, "course" | "contact"> & {
+type SchoolPatch = Omit<Partial<School>, "course" | "contact" | "brand"> & {
   course?: Partial<School["course"]>;
   contact?: Partial<School["contact"]>;
+  brand?: Partial<School["brand"]>;
 };
 
 const field = { width: "100%", padding: "10px 12px", fontSize: 14, borderRadius: 12, border: `1px solid ${LINE}`, outline: "none" } as const;
@@ -49,6 +52,9 @@ export default function SchoolDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+
+  const [pull, setPull] = useState<BrandPull | null>(null);
+  const [pulling, setPulling] = useState(false);
 
   const [dates, setDates] = useState<string[]>([""]);
   const [meetingUrl, setMeetingUrl] = useState("");
@@ -71,6 +77,7 @@ export default function SchoolDetailPage() {
       ...d, ...patch,
       course: { ...d.course, ...(patch.course ?? {}) },
       contact: { ...d.contact, ...(patch.contact ?? {}) },
+      brand: { ...d.brand, ...(patch.brand ?? {}) },
     }));
     setSaved(false);
   }
@@ -90,6 +97,20 @@ export default function SchoolDetailPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save.");
     } finally { setSaving(false); }
+  }
+
+  async function pullBrand() {
+    const site = draft?.brand.website?.trim();
+    if (!site) return setError("Add their website first.");
+    setPulling(true); setError(null);
+    try {
+      const res = await fetch(`/api/crm/schools/brand?url=${encodeURIComponent(site)}`);
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error ?? "Could not read that site.");
+      setPull(d);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not read that site.");
+    } finally { setPulling(false); }
   }
 
   async function schedule() {
@@ -181,8 +202,19 @@ export default function SchoolDetailPage() {
             <input style={field} value={draft.contact.email ?? ""}
               onChange={(e) => edit({ contact: { email: e.target.value || null } })} /></label>
           <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Logo URL</span>
-            <input style={field} value={draft.logo ?? ""} placeholder="https://…"
-              onChange={(e) => edit({ logo: e.target.value || null })} /></label>
+            {/* A logo picked above is stored as a copy, so there is no URL to show
+                and a hundred kilobytes of base64 in a text box helps nobody. The
+                field stays available for pasting a direct link instead. */}
+            {draft.logo?.startsWith("data:") ? (
+              <div className="flex items-center gap-2" style={{ ...field, display: "flex", background: "#faf9f6" }}>
+                <span className="text-sm flex-1" style={{ color: MUTED }}>Copied from their site</span>
+                <button type="button" onClick={() => edit({ logo: null })}
+                  className="text-xs font-semibold shrink-0" style={{ color: GREEN }}>Clear</button>
+              </div>
+            ) : (
+              <input style={field} value={draft.logo ?? ""} placeholder="https://…"
+                onChange={(e) => edit({ logo: e.target.value || null })} />
+            )}</label>
           <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Brand colour</span>
             <div className="flex items-center gap-2">
               <input style={field} value={draft.color ?? ""} placeholder="#1c2b48"
@@ -197,6 +229,53 @@ export default function SchoolDetailPage() {
           </button>
           {saved && <span className="inline-flex items-center gap-1.5 text-sm" style={{ color: GREEN }}><Check size={15} /> Saved</span>}
         </div>
+      </div>
+
+      {/* Brand: re-pullable, because a school's site changes and because the
+          logo is usually picked later than the record is created. */}
+      <div className="rounded-2xl border p-5 mb-4" style={{ borderColor: LINE, background: "#fff" }}>
+        <div className="flex items-center gap-2 mb-1">
+          <Palette size={15} style={{ color: GREEN }} />
+          <p className="text-sm font-semibold" style={{ color: INK }}>Brand</p>
+        </div>
+        <p className="text-xs mb-4" style={{ color: MUTED }}>
+          Read from their website and shown for you to confirm. Nothing is applied until you pick it.
+        </p>
+
+        <div className="flex gap-2 mb-4">
+          <input style={field} value={draft.brand.website ?? ""} placeholder="newhaven.edu"
+            onChange={(e) => edit({ brand: { website: e.target.value || undefined } })}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void pullBrand(); } }} />
+          <button onClick={() => void pullBrand()} disabled={pulling}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white shrink-0 disabled:opacity-60"
+            style={{ background: GREEN }}>
+            {pulling ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+            {pulling ? "Reading…" : pull ? "Read again" : "Pull brand"}
+          </button>
+        </div>
+
+        {pull ? (
+          <BrandPicker
+            pull={pull}
+            color={draft.color} onColor={(v) => edit({ color: v })}
+            logo={draft.logo} onLogo={(v) => edit({ logo: v })}
+            photo={draft.brand.photos?.[0] ?? null}
+            onPhoto={(v) => edit({ brand: { photos: v
+              ? [v, ...(draft.brand.photos ?? []).filter((x) => x !== v)]
+              : (draft.brand.photos ?? []).slice(1) } })}
+          />
+        ) : (
+          <div className="flex items-center gap-3">
+            {draft.logo
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={draft.logo} alt="" style={{ maxHeight: 40, maxWidth: 160, objectFit: "contain" }} />
+              : <span className="text-xs" style={{ color: MUTED }}>No logo yet, so the page shows their name as text.</span>}
+            {draft.color && <span className="w-8 h-8 rounded-lg border shrink-0" style={{ background: draft.color, borderColor: LINE }} />}
+          </div>
+        )}
+        <p className="text-xs mt-3" style={{ color: FAINT }}>
+          Remember to Save below after picking.
+        </p>
       </div>
 
       {/* Info sessions, produced from the record */}
