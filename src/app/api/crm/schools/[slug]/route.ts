@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { admin, fail, view } from "@/lib/school-server";
 import { parseSchool, type School } from "@/lib/school";
-import { canTick, checklist } from "@/lib/school-checklist";
+import { canTick, checklist, OUR_PHOTOS } from "@/lib/school-checklist";
 
 /**
  * GET    one partner, with sign-up counts
@@ -43,6 +43,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 
     if (typeof next.logo === "string" && next.logo.length > 400_000) return { status: 413, text: "That logo file is too big. Use one under 250 KB." };
     for (const k of ["color", "accent"]) if (next[k] && !/^#[0-9a-f]{6}$/i.test(String(next[k]))) return { status: 400, text: "Colors need to look like #1c2b48." };
+    if (patch.photo && !String(patch.photo).startsWith(OUR_PHOTOS)) return { status: 400, text: "Pick one of our own photos." };
     if (!String(next.name ?? "").trim()) return { status: 400, text: "The school needs a name." };
 
     const school = parseSchool(next);

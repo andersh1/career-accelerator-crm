@@ -1,22 +1,24 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 import { api, Btn, C, Input, Note, post } from "./ui";
 
 /**
- * Logo, colors and main photo, picked from what the school's website gave us.
+ * Logo and colors from the school's website, main photo from our own set.
  *
  * A logo is COPIED into the record, so the page cannot lose it when the school
- * redesigns. A school's photo is only linked, because we have no right to copy
- * it; ours are always safe to use.
+ * redesigns. The photo is always ours (Caleb, 15 Dec 2026): it needs nobody's
+ * permission, it cannot vanish from someone else's server, and the pages match
+ * our site. To add one, put it in the LMS at public/partner/photos and list it
+ * in OURS below.
  */
 export interface Pull {
   url: string; officialName: string | null;
   colors: { brand: { hex: string }[] };
   headingFont: string | null; bodyFont: string | null;
-  logos: { src: string; kind: string }[]; photos: { src: string; alt: string }[];
+  logos: { src: string; kind: string }[];
   style: { buttonColor: string | null; radius: string | null; uppercaseHeadings: boolean };
   notes?: string[];
 }
@@ -26,7 +28,6 @@ const proxied = (src: string) => `/api/crm/schools/brand?img=${encodeURIComponen
 const LMS = (process.env.NEXT_PUBLIC_LMS_BASE_URL ?? "https://lms.vantagecareer.co").replace(/\/$/, "");
 const OURS = [["students-table", "Students at a table"], ["study-group", "Study group"], ["students-sunset", "Students outside"], ["campus", "Campus at sunset"]]
   .map(([f, alt]) => ({ src: `/partner/photos/${f}.jpg`, alt }));
-export const photoSrc = (p: string) => (p.startsWith("/") ? `${LMS}${p}` : proxied(p));
 
 export const captureLogo = (url: string) => api<{ dataUrl: string }>("/api/crm/schools/brand/capture", post({ url })).then((d) => d.dataUrl);
 
@@ -40,12 +41,6 @@ export default function BrandChoice({ pull, palette, value, onChange }: { pull: 
   const [error, setError] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const drop = (s: string) => setBroken((b) => new Set(b).add(s));
-
-  const photos = useMemo(() => {
-    const theirs = (pull?.photos ?? []).filter((p) => /^https:\/\/.+\.(jpe?g|png|webp)(\?|$)/i.test(p.src) && !/headshot|spotlight|faculty|staff|%20\+|icon|logo/i.test(p.src));
-    if (value.photo && !value.photo.startsWith("/") && !theirs.some((t) => t.src === value.photo)) theirs.unshift({ src: value.photo, alt: "Current photo" });
-    return [...theirs.slice(0, 6), ...OURS];
-  }, [pull, value.photo]);
 
   async function take(src: string) {
     setBusy(src); setError("");
@@ -102,17 +97,13 @@ export default function BrandChoice({ pull, palette, value, onChange }: { pull: 
 
       <div data-field="photo">
         <Head>Main photo</Head>
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-          {photos.filter((p) => !broken.has(p.src)).map((p) => {
-            const on = value.photo === p.src;
-            return (
-              <button key={p.src} type="button" onClick={() => onChange({ photo: p.src })} aria-pressed={on} aria-label={p.alt || "Photo from their website"}
-                className="relative rounded-lg overflow-hidden" style={{ aspectRatio: "4/3", boxShadow: on ? `0 0 0 2px #fff, 0 0 0 4px ${C.ink}` : "none" }}>
-                <img src={photoSrc(p.src)} alt="" onError={() => drop(p.src)} className="w-full h-full object-cover" />
-                {p.src.startsWith("/") && <span className="absolute left-1 bottom-1 text-[11px] font-semibold px-1.5 rounded bg-white/90" style={{ color: C.ink }}>Ours</span>}
-              </button>
-            );
-          })}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {OURS.map((p) => (
+            <button key={p.src} type="button" onClick={() => onChange({ photo: p.src })} aria-pressed={value.photo === p.src} aria-label={p.alt} title={p.alt}
+              className="rounded-lg overflow-hidden" style={{ aspectRatio: "4/3", boxShadow: value.photo === p.src ? `0 0 0 2px #fff, 0 0 0 4px ${C.ink}` : "none" }}>
+              <img src={`${LMS}${p.src}`} alt="" className="w-full h-full object-cover" />
+            </button>
+          ))}
         </div>
       </div>
     </div>

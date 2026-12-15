@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { admin, fail, lmsBase } from "@/lib/school-server";
 import { COURSE_DEFAULTS, parseSchool, shorten, SLUG_OK } from "@/lib/school";
-import { changes, checklist, standing } from "@/lib/school-checklist";
+import { changes, checklist, OUR_PHOTOS, standing } from "@/lib/school-checklist";
 
 /** GET: every partner and how close each is. POST: start a new one. */
 export const dynamic = "force-dynamic";
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
 
   const school = parseSchool({
     slug, name, shortName: String(b.shortName ?? "").trim() || shorten(name), collegeName: b.collegeName, logo: b.logo, logoHasName: true,
-    color: b.color, accent: b.accent, photo: b.photo ?? null, brand: b.brand ?? {},
+    color: b.color, accent: b.accent, photo: String(b.photo ?? "").startsWith(OUR_PHOTOS) ? b.photo : `${OUR_PHOTOS}students-table.jpg`, brand: b.brand ?? {},
     course: { termLabel, weeks: COURSE_DEFAULTS.weeks, credits: COURSE_DEFAULTS.credits, audience: COURSE_DEFAULTS.audience },
     pricing: { net: COURSE_DEFAULTS.net, scholarship: COURSE_DEFAULTS.scholarship },
   });

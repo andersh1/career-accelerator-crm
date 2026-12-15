@@ -48,6 +48,9 @@ const domain = (v: string | null | undefined): string | null => {
   } catch { return null; }
 };
 
+/** Main photos are always ours, served from the LMS. */
+export const OUR_PHOTOS = "/partner/photos/";
+
 const SMALL = new Set(["of", "the", "at", "for", "and", "in", "on", "de"]);
 const titled = (v: string) => v.trim().split(/\s+/).map((w, i) => (i > 0 && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1))).join(" ");
 
@@ -99,7 +102,7 @@ export function checklist(s: School, now = new Date()): Section[] {
       s.color && contrast(s.color, "#ffffff") < 4.5 ? { level: "note", say: "White text is hard to read on this, so buttons use a darker shade." }
         : second ? { level: "note", say: "Their site uses a second color. It makes the page look more like theirs.", fix: { label: `Add ${second}`, patch: { accent: second } } } : null),
     item({ id: "photo", label: "Main photo", shown: s.photo ? "Chosen" : null, owner: "us", needed: "launch" },
-      s.photo && /^https?:/.test(s.photo) ? { level: "note", say: "This is the school's photo, shown from their site. Get their OK to use it." } : null),
+      s.photo && !s.photo.startsWith(OUR_PHOTOS) ? { level: "error", say: "We use our own photos on school pages.", fix: { label: "Use students at a table", patch: { photo: `${OUR_PHOTOS}students-table.jpg` } } } : null),
   ];
 
   const weeksApart = c.startsOn && c.endsOn ? Math.round((Date.parse(c.endsOn) - Date.parse(c.startsOn)) / 604_800_000) : null;

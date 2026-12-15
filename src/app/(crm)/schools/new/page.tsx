@@ -52,7 +52,7 @@ export default function NewSchool() {
     try {
       const { slug } = await api<{ slug: string }>("/api/crm/schools", post({
         ...form, ...brand,
-        brand: pull ? { website: pull.url, officialName: pull.officialName, palette: pull.colors.brand.map((c) => c.hex).slice(0, 8), headingFont: pull.headingFont, bodyFont: pull.bodyFont, photos: pull.photos.map((p) => p.src).slice(0, 12), style: pull.style, pulledAt: Date.now() } : {},
+        brand: pull ? { website: pull.url, officialName: pull.officialName, palette: pull.colors.brand.map((c) => c.hex).slice(0, 8), headingFont: pull.headingFont, bodyFont: pull.bodyFont, style: pull.style, pulledAt: Date.now() } : {},
       }));
       router.push(`/schools/${slug}`);
     } catch (err) { setError((err as Error).message); setBusy(""); }
@@ -63,7 +63,7 @@ export default function NewSchool() {
       <Link href="/schools" className="inline-flex items-center gap-1.5 text-sm mb-6" style={{ color: C.muted }}><ArrowLeft size={14} /> Schools</Link>
       <h1 className="text-2xl font-bold" style={{ color: C.ink }}>{pull ? "Is this them?" : "Add a school"}</h1>
       <p className="text-sm mt-1 mb-6" style={{ color: C.muted }}>
-        {pull ? "Read from their website. Fix anything that is off, then build." : "Start with their website. We read the name, logo, colors and photos from it."}
+        {pull ? "Read from their website. Fix anything that is off, then build." : "Start with their website. We read the name, logo and colors from it."}
       </p>
 
       {!pull && (
@@ -74,7 +74,7 @@ export default function NewSchool() {
             <Btn kind="main" type="submit" disabled={busy !== "" || !site.trim()}>{busy ? <><Loader2 size={15} className="animate-spin" /> Reading</> : <>Read it <ArrowRight size={15} /></>}</Btn>
           </div>
           {error && <div className="mt-3 space-y-2"><Note tone="red">{error}</Note>
-            <Btn kind="quiet" onClick={() => setPull({ url: site, officialName: null, colors: { brand: [] }, headingFont: null, bodyFont: null, logos: [], photos: [], style: { buttonColor: null, radius: null, uppercaseHeadings: false } })}>Fill it in by hand instead</Btn></div>}
+            <Btn kind="quiet" onClick={() => setPull({ url: site, officialName: null, colors: { brand: [] }, headingFont: null, bodyFont: null, logos: [], style: { buttonColor: null, radius: null, uppercaseHeadings: false } })}>Fill it in by hand instead</Btn></div>}
         </form>
       )}
 

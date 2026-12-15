@@ -264,7 +264,7 @@ const SECTIONS: Section[] = [
       },
       {
         title: "How do I add a school?",
-        body:  "Partnerships, Schools, Add a school. Paste their website address. We read their name, logo, colors and photos from it, you check them, and press Build the draft.\n\nA draft is private. Nobody outside the CRM can see it.",
+        body:  "Partnerships, Schools, Add a school. Paste their website address. We read their name, logo and colors from it, you check them, and press Build the draft. The main photo is always one of ours.\n\nA draft is private. Nobody outside the CRM can see it.",
       },
       {
         title: "How does the checklist work?",
