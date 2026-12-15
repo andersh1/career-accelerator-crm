@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import type { School } from "@/lib/school";
 import BrandPicker, { type BrandPull } from "@/components/crm/BrandPicker";
+import SchoolPreview from "@/components/crm/SchoolPreview";
+import SchoolChecklist from "@/components/crm/SchoolChecklist";
 
 const INK = "#14211f";
 const MUTED = "#5a6663";
@@ -62,6 +64,8 @@ export default function SchoolDetailPage() {
   const [draft, setDraft] = useState<School | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Bumped on every successful save so the preview refetches the real page.
+  const [previewVersion, setPreviewVersion] = useState(0);
   const [saved, setSaved] = useState(false);
 
   const [copied, setCopied] = useState<string | null>(null);
@@ -106,7 +110,7 @@ export default function SchoolDetailPage() {
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error ?? "Could not save.");
-      setSaved(true); await load();
+      setSaved(true); setPreviewVersion((v) => v + 1); await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save.");
     } finally { setSaving(false); }
@@ -407,6 +411,13 @@ export default function SchoolDetailPage() {
         </button>
       </div>
 
+      {/* Read the values back, then look at the page, then publish. In that
+          order on purpose: the checklist catches what is wrong, the preview
+          catches what looks wrong, and neither is any use after the fact. */}
+      {draft && <SchoolChecklist school={draft as School} />}
+
+      <SchoolPreview slug={slug} version={previewVersion} />
+
       {/* Publishing, refused while a fact is missing */}
       <div className="rounded-2xl border p-5" style={{ borderColor: LINE, background: ready ? TINT : SURFACE }}>
         <div className="flex items-center gap-2 mb-1">
@@ -416,7 +427,9 @@ export default function SchoolDetailPage() {
           </p>
         </div>
         <p className="text-xs mb-4" style={{ color: MUTED }}>
-          The page is live at <code>/{data.slug}</code> either way, but it stays out of search until it is published.
+          {data.publishedAt
+            ? <>Live at <code>/{data.slug}</code>. Still out of search on purpose, so the school decides when it is announced.</>
+            : <>Nobody can reach <code>/{data.slug}</code> yet. It returns a 404 until you publish, so an unfinished page cannot be found by guessing the address. The preview above is the way to see it meanwhile.</>}
         </p>
         <button onClick={() => void save(!data.publishedAt)} disabled={saving || (!ready && !data.publishedAt)}
           className="px-5 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50"
