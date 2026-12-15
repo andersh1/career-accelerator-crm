@@ -1,256 +1,334 @@
 /**
- * A university partner's profile: the one record a partner page is built from.
+ * A university partner: the one record everything for that school is built from.
  *
- * MIRRORED BY HAND with the LMS's src/lib/school.ts, the same way the two
- * prisma schemas are mirrored and for the same reason: these are two
- * deployments sharing one database, with no package between them. The CRM
- * WRITES this shape into SchoolProfile.profile; the LMS READS it to render
- * /<slug>. If you change the shape here, change it there in the same commit,
- * or the page will quietly render a field the CRM no longer sets.
+ * THIS FILE IS BYTE-IDENTICAL IN TWO REPOS, the CRM (which writes the record)
+ * and the LMS (which renders the page). They are two deployments sharing one
+ * database with no package between them. Change it in one, copy it to the
+ * other in the same sitting; `node scripts/check-school-mirror.mjs` in the CRM
+ * fails if they differ.
  *
- * The division of labour that makes this safe: the database column is plain
- * JSON, so adding a field needs no migration. The cost is that nothing but
- * these two files enforces the shape, which is why `validateSchool()` below
- * exists and why the API route runs it before every write.
+ * Every sentence that states a fact about the course is written HERE, once, so
+ * the landing page, the emails and the checklist can never disagree.
+ *
+ * DRAFT AND LIVE. The top level of the record is the DRAFT: what is being
+ * edited. `live` is the copy a person approved, and it is the only thing the
+ * public page reads. Editing a published school therefore changes nothing in
+ * public until someone publishes the change.
  */
 
-/**
- * A school's visual identity. Mirrors `PartnerBrand` in the brand kit's email
- * builder, so one brand pull fills a school's emails and its landing page at
- * once.
- */
 export interface SchoolBrand {
   website?: string;
-  /** Brand colours, most important first. The first entry is the one the page leads with. */
+  /** What the school calls itself on its own site. Checked against what we typed. */
+  officialName?: string | null;
   palette?: string[];
   headingFont?: string | null;
   bodyFont?: string | null;
-  /** Full URLs on the school's own site. Linked, never copied, until we have written permission. */
   photos?: string[];
-  style?: {
-    buttonColor?: string | null;
-    radius?: string | null;
-    uppercaseHeadings?: boolean;
-  };
-  /** When the brand pull last ran, as epoch ms. Absent means it has never run. */
+  style?: { buttonColor?: string | null; radius?: string | null; uppercaseHeadings?: boolean };
   pulledAt?: number;
 }
 
-export interface SchoolPricing {
-  /** What the student pays after the scholarship, in whole dollars. */
-  net: number;
-  /** The scholarship applied, in whole dollars. Zero means the line is not shown. */
-  scholarship: number;
-}
-
-/**
- * `facultyOfRecord` is the person at the school who signed the course off, not
- * the instructor who teaches it. The faculty of record is known at partnership
- * time, so the line can be published long before a teacher is hired.
- */
 export interface SchoolCourse {
   courseNumber: string | null;
   termLabel: string;
   weeks: number;
   credits: number;
   audience: string;
+  /** ISO dates, "2027-05-24". */
   startsOn: string | null;
   endsOn: string | null;
+  /** "Tuesdays, 6:30 to 8 PM ET" */
   meetingPattern: string | null;
   registrationOpensOn: string | null;
   registrationUrl: string | null;
+  /** The person at the school who signed the course off. Not the instructor. */
   facultyOfRecord: string | null;
 }
 
-export interface SchoolContact {
-  name: string | null;
-  email: string | null;
+/** An info session as planned: Eastern wall-clock time, "2027-03-10T18:00". */
+export interface PlannedSession {
+  at: string;
+  minutes: number;
 }
 
-export interface School {
+/** Who ticked a checklist section, and a fingerprint of what they were looking at. */
+export interface SectionCheck {
+  print: string;
+  by: string;
+  at: string;
+}
+
+export interface SchoolFacts {
   slug: string;
   name: string;
   shortName: string;
   collegeName: string | null;
   logo: string | null;
   logoHasName: boolean;
+  /** The colour the page leads with. A person picks it; it is never assumed. */
   color: string | null;
+  /** A second brand colour, used only as an accent. */
+  accent: string | null;
+  /** The hero photo. A path on our own site or a link to theirs. */
+  photo: string | null;
   brand: SchoolBrand;
   course: SchoolCourse;
-  pricing: SchoolPricing;
-  contact: SchoolContact;
+  pricing: { net: number; scholarship: number };
+  contact: { name: string | null; email: string | null };
+  /** "Can I take it alongside a summer job or internship?" */
+  jobAnswer: string | null;
+  /** Postal address. Bulk email legally has to carry one. */
+  address: string | null;
+  sessions: PlannedSession[];
+  meetingUrl: string | null;
 }
 
-/** What the brand pull returns, narrowed to the parts a school record uses. */
-export interface BrandPull {
-  url: string;
-  colors: { brand: { hex: string }[] };
-  themeColor: string | null;
-  headingFont: string | null;
-  bodyFont: string | null;
-  photos: { src: string }[];
-  logos: { src: string; kind: string }[];
-  style: { buttonColor: string | null; radius: string | null; uppercaseHeadings: boolean };
+export interface School extends SchoolFacts {
+  checks: Record<string, SectionCheck>;
+  live: SchoolFacts | null;
+  /** Who pressed launch last, and that they said Dan had approved it. */
+  launch: { by: string; at: string } | null;
 }
 
-/** A URL path from a school's name: "University of New Haven" gives "newhaven". */
-export function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/\b(the|university|college|of|at|school|institute)\b/g, "")
-    .replace(/[^a-z0-9]+/g, "")
-    .slice(0, 40);
-}
+export const SLUG_OK = /^[a-z0-9][a-z0-9-]{1,39}$/;
+export const TIMEZONE = "America/New_York";
+/** Where the public page is. The same app answers on lms.vantagecareer.co. */
+export const PUBLIC_SITE = "https://www.vantagecareer.co";
+export const publicUrl = (slug: string) => `${PUBLIC_SITE}/${slug}`;
 
-/**
- * The defaults every partner course starts from. These come from David's
- * wireframe and are the same for every school until one tells us otherwise, so
- * they are defaults rather than fields someone retypes per school.
- */
+/** The same for every partner until one tells us otherwise. From the wireframe. */
 export const COURSE_DEFAULTS = {
-  weeks: 14,
-  credits: 3,
-  audience: "Sophomores through seniors",
-  priceNet: 1869,
-  priceScholarship: 600,
+  weeks: 14, credits: 3, audience: "Sophomores through seniors", net: 1869, scholarship: 600, sessionMinutes: 45,
 } as const;
 
-/**
- * Build a school record from a name and a brand pull.
- *
- * Everything the pull cannot know stays null: those are the facts only the
- * school can give us, and a null is what makes them show up in
- * `missingForLaunch()` instead of being silently invented. In particular the
- * colour is NOT set from the pull's first swatch automatically. The pull
- * ranks colours by how a site uses them, which is a good guess and not a
- * confirmation, and an unconfirmed guess shipped on a co-branded page is the
- * kind of thing a university's marketing office notices first. The person
- * clicking the button picks it.
- */
-export function schoolFromBrandPull(
-  input: { name: string; shortName?: string; collegeName?: string | null; termLabel: string; slug?: string },
-  pull: BrandPull | null,
-): School {
-  const palette = pull
-    ? [...new Set([...(pull.themeColor ? [pull.themeColor] : []), ...pull.colors.brand.map((c) => c.hex)])]
-    : undefined;
+/* ------------------------------------------------------------------ */
+/* Reading the JSON column                                             */
+/* ------------------------------------------------------------------ */
+
+const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+const num = (v: unknown, fallback: number): number => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+const obj = (v: unknown): Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+
+function parseFacts(value: unknown): SchoolFacts | null {
+  const s = obj(value);
+  const slug = text(s.slug), name = text(s.name);
+  if (!slug || !SLUG_OK.test(slug) || !name) return null;
+  const c = obj(s.course), p = obj(s.pricing), who = obj(s.contact), b = obj(s.brand) as SchoolBrand;
   return {
-    slug: input.slug?.trim() || slugify(input.name),
-    name: input.name.trim(),
-    shortName: input.shortName?.trim() || input.name.replace(/^(the|university of|college of)\s+/i, "").trim(),
-    collegeName: input.collegeName?.trim() || null,
-    logo: null,
-    logoHasName: true,
-    color: null,
-    brand: pull
-      ? {
-          website: pull.url,
-          palette,
-          headingFont: pull.headingFont,
-          bodyFont: pull.bodyFont,
-          photos: pull.photos.map((p) => p.src).slice(0, 12),
-          style: pull.style,
-          pulledAt: Date.now(),
-        }
-      : {},
+    slug,
+    name,
+    shortName: text(s.shortName) ?? name,
+    collegeName: text(s.collegeName),
+    logo: text(s.logo),
+    logoHasName: s.logoHasName !== false,
+    color: text(s.color),
+    accent: text(s.accent),
+    // Records made before `photo` existed kept the chosen one first in the list.
+    photo: "photo" in s ? text(s.photo) : b.photos?.[0] ?? null,
+    brand: b,
     course: {
-      courseNumber: null,
-      termLabel: input.termLabel,
-      weeks: COURSE_DEFAULTS.weeks,
-      credits: COURSE_DEFAULTS.credits,
-      audience: COURSE_DEFAULTS.audience,
-      startsOn: null,
-      endsOn: null,
-      meetingPattern: null,
-      registrationOpensOn: null,
-      registrationUrl: null,
-      facultyOfRecord: null,
+      courseNumber: text(c.courseNumber),
+      termLabel: text(c.termLabel) ?? "",
+      weeks: num(c.weeks, COURSE_DEFAULTS.weeks),
+      credits: num(c.credits, COURSE_DEFAULTS.credits),
+      audience: text(c.audience) ?? COURSE_DEFAULTS.audience,
+      startsOn: text(c.startsOn),
+      endsOn: text(c.endsOn),
+      meetingPattern: text(c.meetingPattern),
+      registrationOpensOn: text(c.registrationOpensOn),
+      registrationUrl: text(c.registrationUrl),
+      facultyOfRecord: text(c.facultyOfRecord),
     },
-    pricing: { net: COURSE_DEFAULTS.priceNet, scholarship: COURSE_DEFAULTS.priceScholarship },
-    contact: { name: null, email: null },
+    pricing: { net: num(p.net, COURSE_DEFAULTS.net), scholarship: num(p.scholarship, COURSE_DEFAULTS.scholarship) },
+    contact: { name: text(who.name), email: text(who.email) },
+    jobAnswer: text(s.jobAnswer),
+    address: text(s.address),
+    sessions: (Array.isArray(s.sessions) ? s.sessions : [])
+      .map((x) => ({ at: text(obj(x).at) ?? "", minutes: num(obj(x).minutes, COURSE_DEFAULTS.sessionMinutes) }))
+      .filter((x) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x.at))
+      .sort((a, z) => a.at.localeCompare(z.at)),
+    meetingUrl: text(s.meetingUrl),
   };
 }
 
-const LAUNCH_REQUIREMENTS: {
-  label: string;
-  owner: "school" | "us";
-  missing: (s: School) => boolean;
-}[] = [
-  { label: "Course number", owner: "school", missing: (s) => !s.course.courseNumber },
-  { label: "Term start and end dates", owner: "school", missing: (s) => !s.course.startsOn || !s.course.endsOn },
-  { label: "Meeting days and times", owner: "school", missing: (s) => !s.course.meetingPattern },
-  { label: "Date registration opens", owner: "school", missing: (s) => !s.course.registrationOpensOn },
-  { label: "Registration URL", owner: "school", missing: (s) => !s.course.registrationUrl },
-  { label: "Faculty of record", owner: "school", missing: (s) => !s.course.facultyOfRecord },
-  { label: "Contact name and email for questions", owner: "school", missing: (s) => !s.contact.name || !s.contact.email },
-  { label: "Logo file", owner: "school", missing: (s) => !s.logo },
-  { label: "Brand colour confirmed", owner: "us", missing: (s) => !s.color },
+/**
+ * The column is plain JSON, so it is input like any other. Returns null for a
+ * record with no usable name or address; fills in everything else, so a record
+ * written by an older version of the CRM still opens.
+ */
+export function parseSchool(value: unknown): School | null {
+  const facts = parseFacts(value);
+  if (!facts) return null;
+  const raw = obj(value);
+  const l = obj(raw.launch);
+  return {
+    ...facts,
+    checks: obj(raw.checks) as unknown as Record<string, SectionCheck>,
+    live: parseFacts(raw.live),
+    launch: text(l.by) && text(l.at) ? { by: l.by as string, at: l.at as string } : null,
+  };
+}
+
+/** The facts alone, without the bookkeeping. This is what gets copied to `live`. */
+export function factsOf(school: SchoolFacts): SchoolFacts {
+  return parseFacts(school) as SchoolFacts;
+}
+
+/* ------------------------------------------------------------------ */
+/* Sentences                                                           */
+/* ------------------------------------------------------------------ */
+
+const day = (iso: string, withYear = false): string =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", {
+    month: "long", day: "numeric", timeZone: "UTC", ...(withYear ? { year: "numeric" as const } : {}),
+  });
+
+export const longDay = (iso: string) => day(iso, true);
+const money = (n: number) => `$${n.toLocaleString("en-US")}`;
+
+/** "summer", for "when summer registration opens". Empty when the term has no season. */
+export const season = (s: SchoolFacts): string =>
+  /^(spring|summer|fall|autumn|winter)\b/i.exec(s.course.termLabel)?.[1].toLowerCase() ?? "";
+
+export const registrationPhrase = (s: SchoolFacts) => `${season(s)} registration`.trim();
+
+export const termDates = (s: SchoolFacts): string | null =>
+  s.course.startsOn && s.course.endsOn ? `${day(s.course.startsOn)} to ${day(s.course.endsOn)}` : null;
+
+export const registrationOpens = (s: SchoolFacts): string | null =>
+  s.course.registrationOpensOn ? day(s.course.registrationOpensOn) : null;
+
+export const priceLine = (s: SchoolFacts): string =>
+  s.pricing.scholarship > 0 ? `${money(s.pricing.net)} after a ${money(s.pricing.scholarship)} scholarship` : money(s.pricing.net);
+
+/** Who the course is hosted by: the college within the university, or the university. */
+export const host = (s: SchoolFacts): string => s.collegeName ?? s.name;
+
+/** The proposed answer, offered in the CRM for someone to accept or rewrite. */
+export const suggestedJobAnswer = (s: SchoolFacts): string =>
+  s.course.meetingPattern
+    ? `Yes. It meets live online, ${s.course.meetingPattern}, so you can take it from wherever you are working.`
+    : "Yes. It meets live online, so you can take it from wherever you are working.";
+
+/** "March 10" from an Eastern wall-clock string. No timezone maths, so it cannot slip a day. */
+export const sessionDay = (at: string): string => day(at.slice(0, 10));
+
+/** "Wednesday, March 10 at 6 PM ET" */
+export function sessionLabel(at: string): string {
+  const d = new Date(`${at}:00Z`);
+  const date = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).replace(":00", "");
+  return `${date} at ${time} ET`;
+}
+
+export const listOf = (items: string[]): string =>
+  new Intl.ListFormat("en-US", { style: "long", type: "conjunction" }).format(items);
+
+/* ------------------------------------------------------------------ */
+/* Colour and type                                                     */
+/* ------------------------------------------------------------------ */
+
+export const VANTAGE_GREEN = "#086c64";
+const HEX = /^#[0-9a-f]{6}$/i;
+const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const toHex = (c: number[]) => "#" + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+export const mix = (a: string, b: string, t: number): string => {
+  const [x, y] = [rgb(a), rgb(b)];
+  return toHex(x.map((v, i) => v + (y[i] - v) * t));
+};
+const luminance = (h: string) => {
+  const [r, g, b] = rgb(h).map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+export const contrast = (a: string, b: string): number => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+export interface Palette {
+  /** Buttons and big numbers. Always readable with white on it. */
+  brand: string;
+  /** The closing band. */
+  deep: string;
+  /** Section backgrounds. */
+  wash: string;
+  /** Rules and small shapes, never text on white. */
+  accent: string;
+  /** The accent, or white if the accent cannot be read on the dark band. */
+  accentOnDeep: string;
+}
+
+/**
+ * The page's colours from the school's. The lead colour is darkened until white
+ * text on it passes WCAG AA, so a school with a bright yellow brand still gets
+ * a button people can read.
+ */
+export function paletteOf(s: SchoolFacts): Palette {
+  let brand = s.color && HEX.test(s.color) ? s.color.toLowerCase() : VANTAGE_GREEN;
+  for (let i = 0; i < 24 && contrast(brand, "#ffffff") < 4.5; i++) brand = mix(brand, "#000000", 0.08);
+  const accent = s.accent && HEX.test(s.accent) ? s.accent.toLowerCase() : brand;
+  const deep = contrast(brand, "#ffffff") > 10 ? brand : mix(brand, "#000000", 0.3);
+  return {
+    brand, deep, wash: mix(brand, "#ffffff", 0.95), accent,
+    accentOnDeep: contrast(accent, deep) >= 3 ? accent : "#ffffff",
+  };
+}
+
+/** A colour that can sit beside the lead as an accent: saturated, and clearly different. */
+export function suggestAccent(palette: string[] = [], lead: string | null): string | null {
+  return palette.find((c) => {
+    if (!HEX.test(c) || c.toLowerCase() === lead?.toLowerCase()) return false;
+    const [r, g, b] = rgb(c);
+    return Math.max(r, g, b) - Math.min(r, g, b) > 80 && (!lead || contrast(c, lead) > 3);
+  }) ?? null;
+}
+
+/**
+ * Schools mostly use licensed typefaces we may not serve. Each maps to the
+ * closest free one; the school's own comes first, so a device that has it
+ * (Avenir ships on every Mac and iPhone) shows the real thing.
+ */
+const FACES: [RegExp, string, string][] = [
+  [/avenir/i, '"Avenir Next", Avenir', "Nunito Sans"],
+  [/gotham|montserrat/i, "Gotham", "Montserrat"],
+  [/proxima|metropolis/i, '"Proxima Nova"', "Figtree"],
+  [/helvetica|arial|univers|neue haas/i, '"Helvetica Neue"', "Inter"],
+  [/futura|century gothic/i, "Futura", "Jost"],
+  [/garamond/i, '"Adobe Garamond Pro"', "EB Garamond"],
+  [/georgia|times|serif|minion|caslon|tiempos|mercury/i, "Georgia", "Source Serif 4"],
+  [/trade gothic|franklin|knockout|league gothic/i, '"Trade Gothic"', "Libre Franklin"],
+  [/open ?sans/i, '"Open Sans"', "Open Sans"],
+  [/roboto/i, "Roboto", "Roboto"],
+  [/lato/i, "Lato", "Lato"],
 ];
 
-/**
- * The facts still missing before this school's page can go live. An empty
- * array means it is publishable.
- *
- * Nothing here checks the testimonial quotes or the project examples. Those
- * are claims about real people and are signed off by a human, never by a null
- * check.
- */
-export function missingForLaunch(school: School): { label: string; owner: "school" | "us" }[] {
-  return LAUNCH_REQUIREMENTS.filter((r) => r.missing(school)).map(({ label, owner }) => ({ label, owner }));
+export interface Type { stack: string; google: string; italicHeads: boolean }
+
+export function typeOf(s: SchoolFacts): Type {
+  const head = s.brand.headingFont ?? s.brand.bodyFont ?? "";
+  const [, own, free] = FACES.find(([rx]) => rx.test(head)) ?? [/./, "", "Inter"];
+  return {
+    stack: `${own ? `${own}, ` : ""}"${free}", system-ui, sans-serif`,
+    google: `https://fonts.googleapis.com/css2?family=${free.replace(/ /g, "+")}:ital,wght@${free === "Lato" ? "0,400;0,700;0,900;1,900" : "0,400..800;1,400..800"}&display=swap`,
+    italicHeads: /oblique|italic/i.test(head),
+  };
 }
 
-export const isLaunchReady = (school: School): boolean => missingForLaunch(school).length === 0;
-
-const SLUG_OK = /^[a-z0-9][a-z0-9-]{1,39}$/;
-
-/**
- * Check a School before it goes into the database.
- *
- * The column is plain JSON, so this function is the only thing standing
- * between a typo and a page that renders "undefined" at a partner university.
- * Returns the problems; an empty array means it is safe to store.
- */
-export function validateSchool(value: unknown): string[] {
-  const problems: string[] = [];
-  if (typeof value !== "object" || value === null) return ["Not an object."];
-  const s = value as Partial<School>;
-
-  if (typeof s.slug !== "string" || !SLUG_OK.test(s.slug)) {
-    problems.push("Slug must be 2 to 40 characters, lowercase letters, digits and hyphens, starting with a letter or digit.");
-  }
-  if (typeof s.name !== "string" || !s.name.trim()) problems.push("Name is required.");
-  if (typeof s.shortName !== "string" || !s.shortName.trim()) problems.push("Short name is required.");
-  if (typeof s.logoHasName !== "boolean") problems.push("logoHasName must be true or false.");
-  if (s.color != null && !/^#[0-9a-f]{6}$/i.test(s.color)) problems.push("Colour must be a six-digit hex like #1c2b48.");
-
-  const c = s.course;
-  if (typeof c !== "object" || c === null) {
-    problems.push("Course block is missing.");
-  } else {
-    if (typeof c.termLabel !== "string" || !c.termLabel.trim()) problems.push("Term label is required.");
-    if (typeof c.weeks !== "number" || c.weeks <= 0) problems.push("Weeks must be a positive number.");
-    if (typeof c.credits !== "number" || c.credits <= 0) problems.push("Credits must be a positive number.");
-    for (const [field, iso] of [["startsOn", c.startsOn], ["endsOn", c.endsOn], ["registrationOpensOn", c.registrationOpensOn]] as const) {
-      if (iso != null && !/^\d{4}-\d{2}-\d{2}$/.test(iso)) problems.push(`${field} must be an ISO date like 2027-05-24.`);
-    }
-    if (c.startsOn && c.endsOn && c.startsOn > c.endsOn) problems.push("The course ends before it starts.");
-    if (c.registrationUrl != null && !/^https:\/\//i.test(c.registrationUrl)) problems.push("Registration URL must start with https://.");
-  }
-
-  const p = s.pricing;
-  if (typeof p !== "object" || p === null) {
-    problems.push("Pricing block is missing.");
-  } else {
-    if (typeof p.net !== "number" || p.net < 0) problems.push("Net price must be zero or more.");
-    if (typeof p.scholarship !== "number" || p.scholarship < 0) problems.push("Scholarship must be zero or more.");
-  }
-
-  const contact = s.contact;
-  if (typeof contact !== "object" || contact === null) {
-    problems.push("Contact block is missing.");
-  } else if (contact.email != null && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact.email)) {
-    problems.push("Contact email does not look like an email address.");
-  }
-
-  return problems;
+/** The school's own corner radius, kept within sensible bounds. */
+export function radiusOf(s: SchoolFacts): number {
+  const m = /^([\d.]+)(px|rem|em)?/.exec(s.brand.style?.radius ?? "");
+  if (!m) return 6;
+  return Math.min(28, Math.max(0, Number(m[1]) * (m[2] === "rem" || m[2] === "em" ? 16 : 1)));
 }
+
+/** "University of New Haven" gives "newhaven". */
+export function slugify(name: string): string {
+  return name.toLowerCase()
+    .replace(/\b(the|university|college|of|at|school|institute)\b/g, "")
+    .replace(/[^a-z0-9]+/g, "").slice(0, 40);
+}
+
+/** "University of New Haven" gives "New Haven"; "Wake Forest University" gives "Wake Forest". */
+export const shorten = (name: string): string =>
+  name.replace(/^(the\s+)?(university|college) (of|at)\s+/i, "").replace(/\s+(university|college)$/i, "").trim() || name;

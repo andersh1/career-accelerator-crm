@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Resend } from "resend";
-import { mailFrom } from "@/lib/mail-from";
+import { mailFrom, mailReplyTo } from "@/lib/mail-from";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -64,18 +64,18 @@ function buildConfirmationHtml(opts: {
   const locationRow = isZoom
     ? (meetingUrl
         ? `<tr><td style="padding:7px 0;color:#5a6663;font-size:0.875rem;width:110px;vertical-align:top;">Join link</td><td style="padding:7px 0;"><a href="${meetingUrl}" style="color:#086c64;font-weight:700;word-break:break-all;">${meetingUrl}</a></td></tr>`
-        : `<tr><td style="padding:7px 0;color:#5a6663;font-size:0.875rem;">Format</td><td style="padding:7px 0;font-weight:600;">Online via Zoom — link sent before event</td></tr>`)
+        : `<tr><td style="padding:7px 0;color:#5a6663;font-size:0.875rem;">Format</td><td style="padding:7px 0;font-weight:600;">Online via Zoom. The link is sent before the event.</td></tr>`)
     : [
         location ? `<tr><td style="padding:7px 0;color:#5a6663;font-size:0.875rem;width:110px;">Venue</td><td style="padding:7px 0;font-weight:600;">${location}</td></tr>` : "",
         venueAddress ? `<tr><td style="padding:7px 0;color:#5a6663;font-size:0.875rem;">Address</td><td style="padding:7px 0;">${venueAddress}</td></tr>` : "",
       ].join("");
 
   const speakerRow = speakerName
-    ? `<tr><td style="padding:7px 0;color:#5a6663;font-size:0.875rem;">Speaker</td><td style="padding:7px 0;font-weight:600;">${speakerName}${speakerTitle ? ` — ${speakerTitle}` : ""}</td></tr>`
+    ? `<tr><td style="padding:7px 0;color:#5a6663;font-size:0.875rem;">Speaker</td><td style="padding:7px 0;font-weight:600;">${speakerName}${speakerTitle ? `, ${speakerTitle}` : ""}</td></tr>`
     : "";
 
   const reminderNote = isZoom
-    ? "We'll send the Zoom link again 24 hours before — check your spam folder if you don't see it."
+    ? "We'll send the Zoom link again 24 hours before. Check your spam folder if you don't see it."
     : "We'll send a reminder 24 hours before with full logistics.";
 
   return `
@@ -86,7 +86,7 @@ function buildConfirmationHtml(opts: {
         <p style="color:rgba(255,255,255,0.7);margin:8px 0 0;font-size:0.875rem;">Vantage Career Accelerator</p>
       </div>
       <div style="border:1px solid #e4e0d6;border-top:none;border-radius:0 0 12px 12px;padding:24px 28px;background:#fff;">
-        <p style="margin:0 0 20px;">Hi ${firstName} 👋 — you're all set for <strong>${eventTitle}</strong>. Here are your details:</p>
+        <p style="margin:0 0 20px;">Hi ${firstName}, you're all set for <strong>${eventTitle}</strong>. Here are your details:</p>
         <table style="width:100%;border-collapse:collapse;margin-bottom:24px;border:1px solid #e4e0d6;border-radius:10px;overflow:hidden;">
           <tr style="background:#f8f6f1;">
             <td colspan="2" style="padding:10px 14px;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#949598;">Event Details</td>
@@ -97,10 +97,10 @@ function buildConfirmationHtml(opts: {
           ${speakerRow ? `<tr style="background:#f8f6f1;">${speakerRow.replace(/<tr[^>]*>|<\/tr>/g, "")}</tr>` : ""}
         </table>
         ${confirmationMessage ? `<p style="margin:0 0 20px;padding:16px;background:#f0fdf4;border-radius:10px;border:1px solid #bbf7d0;font-size:0.9rem;">${confirmationMessage}</p>` : ""}
-        <p style="margin:0 0 8px;font-size:0.875rem;color:#5a6663;">📅 <strong>Add to your calendar</strong> — the .ics file is attached to this email.</p>
+        <p style="margin:0 0 8px;font-size:0.875rem;color:#5a6663;">📅 <strong>Add to your calendar</strong>: the .ics file is attached to this email.</p>
         <p style="margin:0;font-size:0.875rem;color:#5a6663;">${reminderNote}</p>
         <hr style="border:none;border-top:1px solid #e4e0d6;margin:20px 0;" />
-        <p style="margin:0;font-size:0.8rem;color:#949598;">Questions? Reply to this email — we read every one.<br/>Vantage Career Accelerator · <a href="https://lms.vantagecareer.co" style="color:#086c64;">lms.vantagecareer.co</a></p>
+        <p style="margin:0;font-size:0.8rem;color:#949598;">Questions? Reply to this email. We read every one.<br/>Vantage Career Accelerator · <a href="https://lms.vantagecareer.co" style="color:#086c64;">lms.vantagecareer.co</a></p>
       </div>
     </div>
   `;
@@ -254,8 +254,9 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
 
     // AWAITED for the same reason: the confirmation and its calendar invite
     // were being sent after the response, where they could be frozen.
-    await resend.emails.send({
+    const sent = await resend.emails.send({
       from: FROM,
+      reply_to: mailReplyTo(),
       to:   normalizedEmail,
       subject: `You're registered: ${event.title}`,
       html,
@@ -264,7 +265,10 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
         content:      Buffer.from(icsContent).toString("base64"),
         content_type: "text/calendar",
       }],
-    }).catch(() => {});
+    }).catch((e) => ({ error: e as Error }));
+    // The sign-up stands either way, but a confirmation that never left should
+    // show up somewhere. Resend reports a refusal in its answer, not by throwing.
+    if (sent.error) console.error(`[events] confirmation to ${normalizedEmail} failed:`, sent.error.message);
   }
 
   return NextResponse.json({ ok: true }, { headers: CORS });

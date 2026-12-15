@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
         {
           error:
             `That file is ${Math.round(body.byteLength / 1024)} KB, over the ${MAX_STORED_BYTES / 1024} KB limit for a stored logo. ` +
-            `Pick a smaller one, or paste a direct link in the Logo URL field.`,
+            `Pick another one, or upload a smaller file.`,
         },
         { status: 413 },
       );

@@ -1,0 +1,80 @@
+<mjml lang="en">
+  <mj-head>
+    <mj-title>%%SUBJECT%%</mj-title>
+    <mj-preview>A new %%CREDITS%%-credit course, live online.</mj-preview>
+    <mj-font name="Source Serif 4" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;500&display=swap" />
+    <mj-font name="Arimo" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&display=swap" />
+    <mj-style>
+      a { color: inherit; }
+      @media only screen and (max-width: 480px) {
+  .vc-stack > tbody > tr > td, .vc-stack > tr > td, td.vc-st { display: block !important; width: 100% !important; padding-left: 0 !important; }
+  td.vc-st-gap { padding-top: 6px !important; }
+  td.vc-st-r { text-align: left !important; padding: 12px 0 0 0 !important; }
+  td.vc-h-m div { font-size: 28px !important; line-height: 1.15 !important; }
+  td.vc-h-l div { font-size: 34px !important; line-height: 1.1 !important; }
+  td.vc-top-m { padding-top: 36px !important; }
+  td.vc-gap-m { padding-bottom: 28px !important; }
+  td.vc-gap-s { padding-bottom: 16px !important; }
+  .vc-hide-m { display: none !important; max-height: 0 !important; overflow: hidden !important; }
+  .vc-bg-cover, .vc-bg-cover > div, .vc-bg-cover > table, .vc-bg-cover > div > table { background-size: cover !important; background-position: center center !important; }
+  .vc-sig, .vc-sig > div, .vc-sig > table, .vc-sig > div > table { background-position: left bottom !important; }
+  td.vc-sig-r div { text-align: left !important; }
+  table.vc-cta, table.vc-cta tbody, table.vc-cta tr { display: block !important; }
+  table.vc-cta td.vc-cta-l { display: block !important; padding: 14px 0 0 0 !important; }
+  table.vc-pills, table.vc-pills tbody, table.vc-pills tr { display: block !important; }
+  table.vc-pills td.vc-pill { display: inline-block !important; }
+  td.vc-center-m div { text-align: left !important; }
+  td.vc-hero-p { padding: 16px 24px 40px 24px !important; }
+  td.vc-hero-h { padding: 32px 24px 0 24px !important; }
+  td.vc-pad { padding-left: 24px !important; padding-right: 24px !important; }
+  td.vc-band-r { padding: 18px 24px 18px 24px !important; }
+  .vc-sig-gap div { height: 118px !important; line-height: 118px !important; }
+  td.vc-sig-r { text-align: left !important; padding-left: 24px !important; padding-right: 24px !important; }
+  td.vc-foot { padding-left: 24px !important; padding-right: 24px !important; }
+  .vc-sig-card, .vc-sig-card > div, .vc-sig-card > table, .vc-sig-card > div > table,
+  .vc-sig-stripes, .vc-sig-stripes > div, .vc-sig-stripes > table, .vc-sig-stripes > div > table { background-image: none !important; }
+  .vc-sig-stripes { padding-bottom: 20px !important; border-bottom: 3px solid #086c64 !important; }
+  .vc-sig-col > table > tbody > tr > td { padding: 0 !important; }
+  .vc-sig-links, .vc-sig-links > table, .vc-sig-links > table > tbody > tr > td { border-left: 0 !important; }
+  .vc-sig-card { padding-bottom: 20px !important; }
+  td.vc-sb { padding: 8px 20px 0 20px !important; text-align: left !important; }
+  td.vc-sb div { text-align: left !important; }
+  td.vc-sig-name { padding-top: 16px !important; }
+  .vc-sig-dark td.vc-sig-name div, .vc-sig-dark td.vc-sig-role div { color: #ffffff !important; }
+  table.vc-sig-tbl, table.vc-sig-tbl tbody, table.vc-sig-tbl tr { display: block !important; width: auto !important; }
+  table.vc-sig-tbl td { display: block !important; width: auto !important; text-align: left !important; padding: 0 0 8px 0 !important; }
+  td.vc-foot-s { padding: 0 24px 24px 24px !important; }
+  td.vc-foot-r { padding: 8px 24px 0 24px !important; }
+  td.vc-foot-s div, td.vc-foot-r div { text-align: left !important; }
+}
+    </mj-style>
+  </mj-head>
+  <mj-body background-color="#f2f2f2" width="600px">
+    
+    <mj-section background-color="#ffffff" padding="24px 0 22px" padding-top="24px" padding-right="0" padding-bottom="22px" padding-left="0">
+      <mj-column>
+        <mj-text css-class="vc-pad" padding="0 48px" padding-top="0" padding-right="48px" padding-bottom="0" padding-left="48px" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle" style="padding-right:12px;"><img src="%%LOGO%%" alt="%%NAME%%" height="35" style="display:block;height:35px;width:auto;max-width:260px;border:0;" /></td></tr></table></mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#ffffff" padding="0 0 8px" padding-top="0" padding-right="0" padding-bottom="8px" padding-left="0">
+      <mj-column>
+        <mj-text css-class="vc-pad" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616" padding="0 48px 18px" padding-top="0" padding-right="48px" padding-bottom="18px" padding-left="48px">Hi {{first_name}},</mj-text>
+        <mj-text css-class="vc-pad" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616" padding="0 48px 18px" padding-top="0" padding-right="48px" padding-bottom="18px" padding-left="48px">%%THIS_TERM%%, %%HOST%% is offering a new course with Vantage Career that teaches you to run your job search like a founder runs a startup: talk to people first, test before you bet, and build something that proves you can do the work.</mj-text>
+        <mj-text css-class="vc-pad" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616" padding="0 48px 24px" padding-top="0" padding-right="48px" padding-bottom="24px" padding-left="48px">It is %%CREDITS%% credits over %%WEEKS%% weeks, live online, %%MEETS%%. You pay %%PRICE%%, and no résumé is needed. Registration for %%COURSE%% opens %%OPENS%%.</mj-text>
+        <mj-text css-class="vc-pad" padding="0 48px 24px" padding-top="0" padding-right="48px" padding-bottom="24px" padding-left="48px" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="vc-cta"><tr>
+    <td bgcolor="#161616" style="background:#161616;border-radius:4px;"><a href="%%PAGE%%" style="display:inline-block;padding:14px 22px;font-family:Arimo, Arial, Helvetica, sans-serif;font-size:15px;font-weight:700;line-height:18px;color:#ffffff;text-decoration:none;white-space:nowrap;">Reserve your spot&nbsp;&nbsp;→</a></td>
+    
+  </tr></table></mj-text>
+        <mj-text css-class="vc-pad" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616" padding="0 48px 28px" padding-top="0" padding-right="48px" padding-bottom="28px" padding-left="48px">Want to hear more first? Join a live info session with past students, %%SESSIONS%%. You can sign up on the same page.</mj-text>
+        <mj-text css-class="vc-pad" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616" padding="0 48px 8px" padding-top="0" padding-right="48px" padding-bottom="8px" padding-left="48px">Best,</mj-text>
+        <mj-text css-class="vc-pad" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="15px" line-height="1.5" color="#161616" padding="0 48px 36px" padding-top="0" padding-right="48px" padding-bottom="36px" padding-left="48px"><strong>%%CONTACT%%</strong><br /><span style="font-size:14px;color:#5e5e5e;">%%HOST%%</span><br /><span style="font-size:14px;">%%EMAIL%%</span></mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#ffffff" padding="0" padding-top="0" padding-right="0" padding-bottom="0" padding-left="0">
+      <mj-column>
+        <mj-divider border-color="#e6e6e6" border-width="1px" padding="0 48px 18px" padding-top="0" padding-right="48px" padding-bottom="18px" padding-left="48px"></mj-divider>
+        <mj-text css-class="vc-pad" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="11px" line-height="1.6" color="#5e5e5e" padding="0 48px 26px" padding-top="0" padding-right="48px" padding-bottom="26px" padding-left="48px">In partnership with Vantage Career<br />%%HOST%% · %%NAME%% · %%ADDRESS%%<br /><a href="{{unsubscribe}}" style="color:#5e5e5e;text-decoration:underline;">Unsubscribe</a></mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

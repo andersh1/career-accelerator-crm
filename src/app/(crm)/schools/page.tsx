@@ -1,108 +1,52 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
-/**
- * Every university partner, and what each one is still waiting on.
- *
- * The missing-facts count is the useful column: a partner page cannot go live
- * until it reads zero, and the list is generated from the profile rather than
- * tracked by hand, so it cannot go stale.
- */
+/** Every partner, and the one thing each is waiting on. */
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Loader2, Check, GraduationCap } from "lucide-react";
+import { ChevronRight, Landmark, Loader2, Plus } from "lucide-react";
+import { api, C, Note } from "@/components/crm/schools/ui";
 
-const INK = "#14211f";
-const MUTED = "#5a6663";
-const FAINT = "#949598";
-const LINE = "#e4e0d6";
-const GREEN = "#086c64";
-const TINT = "#edf5f4";
+type Row = { slug: string; name: string; term: string; logo: string | null; color: string | null; live: boolean; done: number; total: number; ready: boolean; unpublished: number };
 
-type Row = {
-  id: string;
-  slug: string;
-  name: string;
-  publishedAt: string | null;
-  updatedAt: string;
-  missing: { label: string; owner: string }[];
-};
-
-export default function SchoolsPage() {
+export default function Schools() {
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { api<Row[]>("/api/crm/schools").then(setRows).catch((e) => setError(e.message)); }, []);
 
-  useEffect(() => {
-    let live = true;
-    fetch("/api/crm/schools")
-      .then(async (r) => {
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error ?? "Could not load schools.");
-        return d as Row[];
-      })
-      .then((d) => { if (live) setRows(d); })
-      .catch((e) => { if (live) setError(e instanceof Error ? e.message : "Could not load schools."); });
-    return () => { live = false; };
-  }, []);
+  const status = (r: Row) =>
+    r.live ? (r.unpublished ? { t: `Live, ${r.unpublished} unpublished ${r.unpublished === 1 ? "change" : "changes"}`, bg: C.amberBg, c: C.amber } : { t: "Live", bg: C.tint, c: C.green })
+      : r.ready ? { t: "Ready to launch", bg: C.tint, c: C.green }
+      : r.done < r.total ? { t: `Draft, ${r.total - r.done} to fill in`, bg: C.amberBg, c: C.amber }
+      : { t: "Draft, needs checking", bg: C.amberBg, c: C.amber };
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold" style={{ color: INK }}>Schools</h1>
-          <p className="text-sm" style={{ color: MUTED }}>University partners and their landing pages.</p>
+          <h1 className="text-2xl font-bold" style={{ color: C.ink }}>Schools</h1>
+          <p className="text-sm mt-1" style={{ color: C.muted }}>One record per school. It builds their page, their info sessions and their emails.</p>
         </div>
-        <Link href="/schools/new"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white shrink-0"
-          style={{ background: GREEN }}>
-          <Plus size={15} /> Add a school
-        </Link>
+        <Link href="/schools/new" className="inline-flex items-center gap-2 px-4 min-h-[40px] rounded-xl text-sm font-semibold text-white shrink-0" style={{ background: C.green }}><Plus size={15} /> Add a school</Link>
       </div>
-
-      {error && (
-        <div className="rounded-2xl border p-4" style={{ borderColor: "#f0d9c0", background: "#fdf6ec" }}>
-          <p className="text-sm" style={{ color: "#7c4a07" }}>{error}</p>
-        </div>
-      )}
-
-      {!rows && !error && (
-        <div className="flex items-center gap-2 py-12 justify-center" style={{ color: FAINT }}>
-          <Loader2 size={16} className="animate-spin" /> <span className="text-sm">Loading…</span>
-        </div>
-      )}
-
+      {error && <Note tone="red">{error}</Note>}
+      {!rows && !error && <p className="flex items-center justify-center gap-2 py-12 text-sm" style={{ color: C.faint }}><Loader2 size={16} className="animate-spin" /> Loading</p>}
       {rows?.length === 0 && (
-        <div className="rounded-2xl border p-10 text-center" style={{ borderColor: LINE, background: "#fff" }}>
-          <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4" style={{ background: TINT }}>
-            <GraduationCap size={26} style={{ color: GREEN }} />
-          </div>
-          <p className="text-sm font-semibold mb-1" style={{ color: INK }}>No schools yet.</p>
-          <p className="text-sm" style={{ color: MUTED }}>Add one and its page is built from that record.</p>
+        <div className="rounded-2xl border bg-white p-10 text-center" style={{ borderColor: C.line }}>
+          <Landmark size={28} className="mx-auto mb-3" style={{ color: C.green }} />
+          <p className="font-semibold" style={{ color: C.ink }}>No schools yet</p>
+          <p className="text-sm mt-1" style={{ color: C.muted }}>Add one with its website address and the rest follows.</p>
         </div>
       )}
-
       <div className="space-y-3">
-        {rows?.map((r) => (
-          <Link key={r.id} href={`/schools/${r.slug}`}
-            className="rounded-2xl border p-5 flex items-center gap-4 transition-colors hover:bg-slate-50"
-            style={{ borderColor: LINE, background: "#fff" }}>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold truncate" style={{ color: INK }}>{r.name}</p>
-              <code className="text-xs" style={{ color: FAINT }}>/{r.slug}</code>
-            </div>
-            {r.missing.length === 0 ? (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full shrink-0"
-                style={{ background: TINT, color: GREEN }}>
-                <Check size={13} /> Ready
-              </span>
-            ) : (
-              <span className="text-xs font-semibold px-3 py-1.5 rounded-full shrink-0"
-                style={{ background: "#fdf6ec", color: "#b45309" }}>
-                {r.missing.length} still needed
-              </span>
-            )}
-          </Link>
-        ))}
+        {rows?.map((r) => { const s = status(r); return (
+          <Link key={r.slug} href={`/schools/${r.slug}`} className="rounded-2xl border bg-white p-4 flex items-center gap-4 hover:shadow-sm transition-shadow" style={{ borderColor: C.line }}>
+            <span className="w-28 h-14 shrink-0 grid place-items-center">{r.logo ? <img src={r.logo} alt="" style={{ maxWidth: 108, maxHeight: 48, objectFit: "contain" }} /> : <Landmark size={22} style={{ color: r.color ?? C.faint }} />}</span>
+            <span className="flex-1 min-w-0"><span className="block font-semibold truncate" style={{ color: C.ink }}>{r.name}</span><span className="text-[13px]" style={{ color: C.muted }}>{r.term} · vantagecareer.co/{r.slug}</span></span>
+            <span className="text-xs font-semibold px-3 py-1.5 rounded-full shrink-0" style={{ background: s.bg, color: s.c }}>{s.t}</span>
+            <ChevronRight size={16} style={{ color: C.faint }} />
+          </Link>); })}
       </div>
     </div>
   );

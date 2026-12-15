@@ -1,252 +1,108 @@
 "use client";
 
 /**
- * Add a university partner: name, website, term, one button.
+ * Add a school: paste their website, check what we found, build.
  *
- * The shape of this page is the point. The brand pull is a GUESS, shown for
- * confirmation, never applied silently. The colour in particular has to be
- * clicked: the pull ranks a site's colours by how it uses them, which is good
- * enough to put three swatches in front of a person and not good enough to
- * paint a university's co-branded page with. Everything the pull cannot know
- * stays empty and comes back as the ask list after saving.
+ * The website comes first because it can answer most of the form. Nothing is
+ * created until a person has looked at the result and pressed the button, and
+ * the name comes from the school's own site so nobody has to type it.
  */
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Check, Download, Building2, TriangleAlert } from "lucide-react";
-import { schoolFromBrandPull, slugify, type BrandPull, type School } from "@/lib/school";
-import BrandPicker, { type BrandPull as PickerPull } from "@/components/crm/BrandPicker";
+import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { shorten, slugify, suggestAccent } from "@/lib/school";
+import BrandChoice, { captureLogo, type Choice, type Pull } from "@/components/crm/schools/BrandChoice";
+import { api, Btn, C, Input, inputClass, Note, post } from "@/components/crm/schools/ui";
 
-const INK = "#14211f";
-const MUTED = "#5a6663";
-const FAINT = "#949598";
-const LINE = "#e4e0d6";
-const GREEN = "#086c64";
-const TINT = "#edf5f4";
-const SURFACE = "#f1efe8";
+/** The terms someone could plausibly be setting up: the next five from today. */
+function terms(now = new Date()): string[] {
+  const y = now.getFullYear(), m = now.getMonth();
+  const all = [0, 1, 2].flatMap((d) => [{ t: `Spring ${y + d}`, at: new Date(y + d, 0, 10) }, { t: `Summer ${y + d}`, at: new Date(y + d, 4, 20) }, { t: `Fall ${y + d}`, at: new Date(y + d, 7, 25) }]);
+  return all.filter((x) => x.at > new Date(y, m, now.getDate())).slice(0, 5).map((x) => x.t);
+}
 
-// One definition, in BrandPicker. It is a superset of school.ts's BrandPull,
-// so the same object feeds the picker and schoolFromBrandPull without a cast.
-type Pull = PickerPull;
-
-export default function NewSchoolPage() {
+export default function NewSchool() {
   const router = useRouter();
-
-  const [name, setName] = useState("");
-  const [website, setWebsite] = useState("");
-  const [collegeName, setCollegeName] = useState("");
-  const [termLabel, setTermLabel] = useState("");
-  const [slug, setSlug] = useState("");
-
+  const [site, setSite] = useState("");
+  const [busy, setBusy] = useState<"" | "reading" | "building">("");
+  const [error, setError] = useState("");
   const [pull, setPull] = useState<Pull | null>(null);
-  const [color, setColor] = useState<string | null>(null);
-  const [logo, setLogo] = useState<string | null>(null);
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [pulling, setPulling] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ slug: string; missing: { label: string; owner: string }[] } | null>(null);
+  const [form, setForm] = useState({ name: "", shortName: "", collegeName: "", termLabel: terms()[1] ?? "", slug: "" });
+  const [brand, setBrand] = useState<Choice>({ logo: null, color: null, accent: null, photo: "/partner/photos/students-table.jpg" });
+  const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
 
-  const effectiveSlug = slug.trim() || (name.trim() ? slugify(name) : "");
-
-  async function pullBrand() {
-    if (!website.trim()) return setError("Add the school's website first.");
-    setPulling(true);
-    setError(null);
+  async function read(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("reading"); setError("");
     try {
-      const res = await fetch(`/api/crm/schools/brand?url=${encodeURIComponent(website.trim())}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Could not read that site.");
-      setPull(data);
-      // A site's declared theme colour is the strongest single signal, so it is
-      // pre-selected. It still shows as a choice, and it is still confirmed by
-      // saving rather than assumed.
-      setColor(data.themeColor ?? null);
-      if (!name.trim() && data.name && data.name.toLowerCase() !== "home") setName(data.name);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not read that site.");
-      setPull(null);
-    } finally {
-      setPulling(false);
-    }
+      const d = await api<Pull>(`/api/crm/schools/brand?url=${encodeURIComponent(site.trim())}`);
+      const name = d.officialName ?? "";
+      const color = d.style.buttonColor ?? d.colors.brand[0]?.hex ?? null;
+      setForm((f) => ({ ...f, name, shortName: name ? shorten(name) : "", slug: slugify(name) }));
+      const logo = await (d.logos[0] ? captureLogo((d.logos.find((l) => /page|header/i.test(l.kind)) ?? d.logos[0]).src).catch(() => null) : null);
+      setBrand((b) => ({ ...b, logo, color, accent: suggestAccent(d.colors.brand.map((c) => c.hex), color) }));
+      setPull(d);
+    } catch (err) { setError((err as Error).message); } finally { setBusy(""); }
   }
 
-  async function save() {
-    if (!name.trim()) return setError("Add the school's name.");
-    if (!termLabel.trim()) return setError("Add the term, for example Summer 2027.");
-    setSaving(true);
-    setError(null);
+  async function build() {
+    setBusy("building"); setError("");
     try {
-      const base = schoolFromBrandPull(
-        { name, collegeName: collegeName || null, termLabel, slug: effectiveSlug },
-        pull,
-      );
-      const profile: School = {
-        ...base,
-        color,
-        logo,
-        // The chosen hero photo leads the list the page reads, so picking one
-        // here is what the page shows rather than whichever the pull ranked first.
-        brand: photo
-          ? { ...base.brand, photos: [photo, ...(base.brand.photos ?? []).filter((x) => x !== photo)] }
-          : base.brand,
-      };
-      const res = await fetch("/api/crm/schools", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Could not save.");
-      setDone({ slug: data.slug, missing: data.missing ?? [] });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  if (done) {
-    const theirs = done.missing.filter((m) => m.owner === "school");
-    const ours = done.missing.filter((m) => m.owner !== "school");
-    return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-16">
-        <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5" style={{ background: TINT }}>
-          <Check size={28} style={{ color: GREEN }} />
-        </div>
-        <h1 className="text-2xl font-bold mb-1 text-center" style={{ color: INK }}>{name} is set up.</h1>
-        <p className="text-sm mb-8 text-center" style={{ color: MUTED }}>
-          Their page will be served at <code>/{done.slug}</code> once these are filled in.
-        </p>
-
-        {theirs.length > 0 && (
-          <div className="rounded-2xl border p-5 mb-4" style={{ borderColor: LINE, background: "#fff" }}>
-            <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: FAINT }}>
-              Ask {name} for
-            </p>
-            <ul className="space-y-1.5">
-              {theirs.map((m) => (
-                <li key={m.label} className="text-sm" style={{ color: INK }}>· {m.label}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {ours.length > 0 && (
-          <div className="rounded-2xl border p-5 mb-6" style={{ borderColor: LINE, background: SURFACE }}>
-            <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: FAINT }}>Ours to do</p>
-            <ul className="space-y-1.5">
-              {ours.map((m) => (
-                <li key={m.label} className="text-sm" style={{ color: INK }}>· {m.label}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div className="flex gap-3">
-          <button onClick={() => router.push("/schools")}
-            className="flex-1 py-3 rounded-xl text-sm font-semibold text-white" style={{ background: GREEN }}>
-            All schools
-          </button>
-          <button onClick={() => { setDone(null); setPull(null); setName(""); setWebsite(""); setCollegeName(""); setSlug(""); setColor(null); setLogo(null); setPhoto(null); }}
-            className="flex-1 py-3 rounded-xl text-sm font-semibold border hover:bg-slate-50" style={{ borderColor: LINE, color: INK }}>
-            Add another
-          </button>
-        </div>
-      </div>
-    );
+      const { slug } = await api<{ slug: string }>("/api/crm/schools", post({
+        ...form, ...brand,
+        brand: pull ? { website: pull.url, officialName: pull.officialName, palette: pull.colors.brand.map((c) => c.hex).slice(0, 8), headingFont: pull.headingFont, bodyFont: pull.bodyFont, photos: pull.photos.map((p) => p.src).slice(0, 12), style: pull.style, pulledAt: Date.now() } : {},
+      }));
+      router.push(`/schools/${slug}`);
+    } catch (err) { setError((err as Error).message); setBusy(""); }
   }
 
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8">
-      <Link href="/schools" className="inline-flex items-center gap-1.5 text-sm mb-6" style={{ color: MUTED }}>
-        <ArrowLeft size={15} /> Schools
-      </Link>
-
-      <h1 className="text-2xl font-bold mb-1" style={{ color: INK }}>Add a school</h1>
-      <p className="text-sm mb-6" style={{ color: MUTED }}>
-        Their name and their website. Everything we can read from the site is read once and shown for you to confirm.
+      <Link href="/schools" className="inline-flex items-center gap-1.5 text-sm mb-6" style={{ color: C.muted }}><ArrowLeft size={14} /> Schools</Link>
+      <h1 className="text-2xl font-bold" style={{ color: C.ink }}>{pull ? "Is this them?" : "Add a school"}</h1>
+      <p className="text-sm mt-1 mb-6" style={{ color: C.muted }}>
+        {pull ? "Read from their website. Fix anything that is off, then build." : "Start with their website. We read the name, logo, colors and photos from it."}
       </p>
 
-      <div className="rounded-2xl border p-5 space-y-4 mb-4" style={{ borderColor: LINE, background: "#fff" }}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold mb-1" style={{ color: INK }}>School name</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="University of New Haven"
-              className="w-full px-3 py-2.5 text-sm rounded-xl border outline-none" style={{ borderColor: LINE }} />
+      {!pull && (
+        <form onSubmit={read} className="rounded-2xl border bg-white p-5" style={{ borderColor: C.line }}>
+          <label className="text-sm font-semibold" style={{ color: C.ink }} htmlFor="site">Their website</label>
+          <div className="flex gap-2 mt-2">
+            <Input id="site" autoFocus required value={site} onChange={(e) => setSite(e.target.value)} placeholder="newhaven.edu" inputMode="url" autoCapitalize="none" spellCheck={false} />
+            <Btn kind="main" type="submit" disabled={busy !== "" || !site.trim()}>{busy ? <><Loader2 size={15} className="animate-spin" /> Reading</> : <>Read it <ArrowRight size={15} /></>}</Btn>
           </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1" style={{ color: INK }}>Term</label>
-            <input value={termLabel} onChange={(e) => setTermLabel(e.target.value)} placeholder="Summer 2027"
-              className="w-full px-3 py-2.5 text-sm rounded-xl border outline-none" style={{ borderColor: LINE }} />
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold mb-1" style={{ color: INK }}>Website</label>
-          <div className="flex gap-2">
-            <input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="newhaven.edu"
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void pullBrand(); } }}
-              className="flex-1 px-3 py-2.5 text-sm rounded-xl border outline-none" style={{ borderColor: LINE }} />
-            <button onClick={() => void pullBrand()} disabled={pulling}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white shrink-0 disabled:opacity-60"
-              style={{ background: GREEN }}>
-              {pulling ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
-              {pulling ? "Reading…" : "Pull brand"}
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold mb-1" style={{ color: INK }}>
-              College <span style={{ color: FAINT }}>optional</span>
-            </label>
-            <input value={collegeName} onChange={(e) => setCollegeName(e.target.value)} placeholder="Pompea College of Business"
-              className="w-full px-3 py-2.5 text-sm rounded-xl border outline-none" style={{ borderColor: LINE }} />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1" style={{ color: INK }}>Page path</label>
-            <div className="flex items-center rounded-xl border overflow-hidden" style={{ borderColor: LINE }}>
-              <span className="px-3 py-2.5 text-xs shrink-0 border-r" style={{ color: FAINT, borderColor: LINE, background: SURFACE }}>/</span>
-              <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder={effectiveSlug || "newhaven"}
-                className="flex-1 px-3 py-2.5 text-sm outline-none" />
-            </div>
-          </div>
-        </div>
-      </div>
+          {error && <div className="mt-3 space-y-2"><Note tone="red">{error}</Note>
+            <Btn kind="quiet" onClick={() => setPull({ url: site, officialName: null, colors: { brand: [] }, headingFont: null, bodyFont: null, logos: [], photos: [], style: { buttonColor: null, radius: null, uppercaseHeadings: false } })}>Fill it in by hand instead</Btn></div>}
+        </form>
+      )}
 
       {pull && (
-        <div className="rounded-2xl border p-5 mb-4" style={{ borderColor: LINE, background: "#fff" }}>
-          <div className="flex items-center gap-2 mb-4">
-            <Building2 size={15} style={{ color: GREEN }} />
-            <p className="text-sm font-semibold" style={{ color: INK }}>What their site says</p>
+        <div className="rounded-2xl border bg-white p-5 space-y-5" style={{ borderColor: C.line }}>
+          {!pull.officialName && <Note>We could not find their name on the page. Copy it from their site so it is exact.</Note>}
+          <div className="grid sm:grid-cols-2 gap-4">
+            <label className="text-[13px] font-semibold sm:col-span-2" style={{ color: C.ink }}>Full name
+              <Input className="mt-1.5 font-normal" value={form.name} onChange={(e) => set({ name: e.target.value, shortName: shorten(e.target.value), slug: slugify(e.target.value) })} /></label>
+            <label className="text-[13px] font-semibold" style={{ color: C.ink }}>Short name
+              <Input className="mt-1.5 font-normal" value={form.shortName} onChange={(e) => set({ shortName: e.target.value })} /></label>
+            <label className="text-[13px] font-semibold" style={{ color: C.ink }}>College or department
+              <Input className="mt-1.5 font-normal" value={form.collegeName} onChange={(e) => set({ collegeName: e.target.value })} placeholder="Optional" /></label>
+            <label className="text-[13px] font-semibold" style={{ color: C.ink }}>Term
+              <select className={`${inputClass} mt-1.5 font-normal`} style={{ borderColor: "#cfcabd" }} value={form.termLabel} onChange={(e) => set({ termLabel: e.target.value })}>{terms().map((t) => <option key={t}>{t}</option>)}</select></label>
+            <label className="text-[13px] font-semibold" style={{ color: C.ink }}>Page address
+              <span className="flex items-center mt-1.5 font-normal"><span className="text-sm pr-1" style={{ color: C.muted }}>vantagecareer.co/</span>
+                <Input value={form.slug} onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} /></span></label>
           </div>
-          <BrandPicker
-            pull={pull}
-            color={color} onColor={setColor}
-            logo={logo} onLogo={setLogo}
-            photo={photo} onPhoto={setPhoto}
-          />
+          <hr style={{ borderColor: C.line }} />
+          <BrandChoice pull={pull} palette={pull.colors.brand.map((c) => c.hex)} value={brand} onChange={(p) => setBrand((b) => ({ ...b, ...p }))} />
+          {error && <Note tone="red">{error}</Note>}
+          <div className="flex items-center gap-3">
+            <Btn kind="main" onClick={() => void build()} disabled={busy !== "" || !form.name.trim() || !form.slug}>{busy ? <><Loader2 size={15} className="animate-spin" /> Building</> : <>Build the draft <ArrowRight size={15} /></>}</Btn>
+            <p className="text-[13px]" style={{ color: C.muted }}>Only we can see a draft.</p>
+          </div>
         </div>
       )}
-
-      {error && (
-        <div className="rounded-2xl border p-4 mb-4 flex items-start gap-2.5" style={{ borderColor: "#f0d9c0", background: "#fdf6ec" }}>
-          <TriangleAlert size={16} style={{ color: "#b45309" }} className="shrink-0 mt-0.5" />
-          <p className="text-sm" style={{ color: "#7c4a07" }}>{error}</p>
-        </div>
-      )}
-
-      <button onClick={() => void save()} disabled={saving || !name.trim() || !termLabel.trim()}
-        className="w-full py-3 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
-        style={{ background: GREEN }}>
-        {saving ? "Saving…" : `Create ${name.trim() || "school"}`}
-      </button>
-      <p className="text-xs mt-3 text-center" style={{ color: FAINT }}>
-        You can save before the brand pull. Anything missing comes back as a list to chase.
-      </p>
     </div>
   );
 }

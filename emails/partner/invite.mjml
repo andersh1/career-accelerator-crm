@@ -1,0 +1,182 @@
+<mjml lang="en">
+  <mj-head>
+    <mj-title>%%SUBJECT%%</mj-title>
+    <mj-preview>A %%CREDITS%%-credit course at %%NAME%%, built with Vantage Career.</mj-preview>
+    <mj-font name="Source Serif 4" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;500&display=swap" />
+    <mj-font name="Arimo" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&display=swap" />
+    <mj-style>
+      a { color: inherit; }
+      @media only screen and (max-width: 480px) {
+  .vc-stack > tbody > tr > td, .vc-stack > tr > td, td.vc-st { display: block !important; width: 100% !important; padding-left: 0 !important; }
+  td.vc-st-gap { padding-top: 6px !important; }
+  td.vc-st-r { text-align: left !important; padding: 12px 0 0 0 !important; }
+  td.vc-h-m div { font-size: 28px !important; line-height: 1.15 !important; }
+  td.vc-h-l div { font-size: 34px !important; line-height: 1.1 !important; }
+  td.vc-top-m { padding-top: 36px !important; }
+  td.vc-gap-m { padding-bottom: 28px !important; }
+  td.vc-gap-s { padding-bottom: 16px !important; }
+  .vc-hide-m { display: none !important; max-height: 0 !important; overflow: hidden !important; }
+  .vc-bg-cover, .vc-bg-cover > div, .vc-bg-cover > table, .vc-bg-cover > div > table { background-size: cover !important; background-position: center center !important; }
+  .vc-sig, .vc-sig > div, .vc-sig > table, .vc-sig > div > table { background-position: left bottom !important; }
+  td.vc-sig-r div { text-align: left !important; }
+  table.vc-cta, table.vc-cta tbody, table.vc-cta tr { display: block !important; }
+  table.vc-cta td.vc-cta-l { display: block !important; padding: 14px 0 0 0 !important; }
+  table.vc-pills, table.vc-pills tbody, table.vc-pills tr { display: block !important; }
+  table.vc-pills td.vc-pill { display: inline-block !important; }
+  td.vc-center-m div { text-align: left !important; }
+  td.vc-hero-p { padding: 16px 24px 40px 24px !important; }
+  td.vc-hero-h { padding: 32px 24px 0 24px !important; }
+  td.vc-pad { padding-left: 24px !important; padding-right: 24px !important; }
+  td.vc-band-r { padding: 18px 24px 18px 24px !important; }
+  .vc-sig-gap div { height: 118px !important; line-height: 118px !important; }
+  td.vc-sig-r { text-align: left !important; padding-left: 24px !important; padding-right: 24px !important; }
+  td.vc-foot { padding-left: 24px !important; padding-right: 24px !important; }
+  .vc-sig-card, .vc-sig-card > div, .vc-sig-card > table, .vc-sig-card > div > table,
+  .vc-sig-stripes, .vc-sig-stripes > div, .vc-sig-stripes > table, .vc-sig-stripes > div > table { background-image: none !important; }
+  .vc-sig-stripes { padding-bottom: 20px !important; border-bottom: 3px solid #086c64 !important; }
+  .vc-sig-col > table > tbody > tr > td { padding: 0 !important; }
+  .vc-sig-links, .vc-sig-links > table, .vc-sig-links > table > tbody > tr > td { border-left: 0 !important; }
+  .vc-sig-card { padding-bottom: 20px !important; }
+  td.vc-sb { padding: 8px 20px 0 20px !important; text-align: left !important; }
+  td.vc-sb div { text-align: left !important; }
+  td.vc-sig-name { padding-top: 16px !important; }
+  .vc-sig-dark td.vc-sig-name div, .vc-sig-dark td.vc-sig-role div { color: #ffffff !important; }
+  table.vc-sig-tbl, table.vc-sig-tbl tbody, table.vc-sig-tbl tr { display: block !important; width: auto !important; }
+  table.vc-sig-tbl td { display: block !important; width: auto !important; text-align: left !important; padding: 0 0 8px 0 !important; }
+  td.vc-foot-s { padding: 0 24px 24px 24px !important; }
+  td.vc-foot-r { padding: 8px 24px 0 24px !important; }
+  td.vc-foot-s div, td.vc-foot-r div { text-align: left !important; }
+}
+    </mj-style>
+  </mj-head>
+  <mj-body background-color="#efece6" width="600px">
+    
+    <mj-section css-class="vc-slot-accent" background-color="#7a1f2b" padding="0" padding-top="0" padding-right="0" padding-bottom="0" padding-left="0"><mj-column><mj-spacer height="3px"></mj-spacer></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="0" padding-top="0" padding-right="0" padding-bottom="0" padding-left="0"><mj-column><mj-text padding="20px 48px" padding-top="20px" padding-right="48px" padding-bottom="20px" padding-left="48px" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td class="vc-st" valign="middle"><img src="%%LOGO%%" alt="%%NAME%%" height="38" style="display:block;height:38px;width:auto;max-width:260px;border:0;" /></td>
+        <td class="vc-st vc-st-r" valign="middle" align="right" style="padding-left:20px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle" style="font-family:Arimo, Arial, Helvetica, sans-serif;font-size:11px;color:#7b7b7b;padding-right:7px;white-space:nowrap;">with</td><td valign="middle"><img src="%%SITE%%/partner/email/vantage-lockup-green.png" alt="Vantage Career" width="72" style="display:block;width:72px;height:auto;border:0;" /></td></tr></table></td>
+      </tr></table></mj-text></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="0" padding-top="0" padding-right="0" padding-bottom="0" padding-left="0">
+      <mj-column>
+        <mj-image src="%%SITE%%/partner/email/college-hero.jpg" alt="Students around a table by tall windows at sunset" width="600px" padding="0" padding-top="0" padding-right="0" padding-bottom="0" padding-left="0"></mj-image>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#ffffff" padding="40px 38px 36px" padding-top="40px" padding-right="38px" padding-bottom="36px" padding-left="38px">
+      <mj-column>
+        <mj-text font-family="Arimo, Arial, Helvetica, sans-serif" font-size="12px" font-weight="700" letter-spacing="1.5px" color="#7a1f2b" padding="0 10px 14px" padding-top="0" padding-right="10px" padding-bottom="14px" padding-left="10px" line-height="1.6">NEW COURSE · %%TERM_CAPS%%</mj-text>
+        <mj-text css-class="vc-h-m" font-family="'Source Serif 4', Georgia, 'Times New Roman', serif" font-size="30px" line-height="1.2" color="#161616" padding="0 70px 16px 10px" padding-top="0" padding-right="70px" padding-bottom="16px" padding-left="10px">Launch your career the way a founder launches a business.</mj-text>
+        <mj-text font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#5e5e5e" padding="0 10px 20px" padding-top="0" padding-right="10px" padding-bottom="20px" padding-left="10px">%%THIS_TERM%%, %%HOST%% is offering a new course, built with Vantage Career, that teaches you to run your job search like a founder runs a startup: talk to people first, test before you bet, and build something that proves you can do the work.</mj-text>
+        <mj-text padding="0 10px 12px" padding-top="0" padding-right="10px" padding-bottom="12px" padding-left="10px" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="vc-pills"><tr>
+          <td class="vc-pill" style="padding-right:8px;padding-bottom:8px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="border:1px solid #e6e6e6;border-radius:8px;padding:7px 10px 7px 7px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding-right:8px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="24" height="24" align="center" valign="middle" bgcolor="#efe4e6" style="width:24px;height:24px;background:#efe4e6;border-radius:6px;"><img src="%%SITE%%/partner/email/icon-calendar-ink.png" width="14" height="14" alt="" style="display:block;border:0;width:14px;height:14px;" /></td></tr></table></td><td style="font-family:Arimo, Arial, Helvetica, sans-serif;font-size:13px;font-weight:700;color:#161616;white-space:nowrap;">%%WEEKS%% weeks</td></tr></table></td></tr></table></td>
+          <td class="vc-pill" style="padding-right:8px;padding-bottom:8px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="border:1px solid #e6e6e6;border-radius:8px;padding:7px 10px 7px 7px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding-right:8px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="24" height="24" align="center" valign="middle" bgcolor="#efe4e6" style="width:24px;height:24px;background:#efe4e6;border-radius:6px;"><img src="%%SITE%%/partner/email/icon-award-ink.png" width="14" height="14" alt="" style="display:block;border:0;width:14px;height:14px;" /></td></tr></table></td><td style="font-family:Arimo, Arial, Helvetica, sans-serif;font-size:13px;font-weight:700;color:#161616;white-space:nowrap;">%%CREDITS%% credits</td></tr></table></td></tr></table></td>
+          <td class="vc-pill" style="padding-right:8px;padding-bottom:8px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="border:1px solid #e6e6e6;border-radius:8px;padding:7px 10px 7px 7px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding-right:8px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="24" height="24" align="center" valign="middle" bgcolor="#efe4e6" style="width:24px;height:24px;background:#efe4e6;border-radius:6px;"><img src="%%SITE%%/partner/email/icon-sparkles-ink.png" width="14" height="14" alt="" style="display:block;border:0;width:14px;height:14px;" /></td></tr></table></td><td style="font-family:Arimo, Arial, Helvetica, sans-serif;font-size:13px;font-weight:700;color:#161616;white-space:nowrap;">Applied AI every week</td></tr></table></td></tr></table></td>
+        </tr></table></mj-text>
+        <mj-text padding="0 10px" padding-top="0" padding-right="10px" padding-bottom="0" padding-left="10px" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="vc-cta"><tr>
+    <td bgcolor="#7a1f2b" style="background:#7a1f2b;border-radius:4px;"><a href="%%PAGE%%" style="display:inline-block;padding:14px 22px;font-family:Arimo, Arial, Helvetica, sans-serif;font-size:15px;font-weight:700;line-height:18px;color:#ffffff;text-decoration:none;white-space:nowrap;">Reserve your spot&nbsp;&nbsp;→</a></td>
+    <td class="vc-cta-l" style="padding-left:20px;"><a href="%%PAGE%%" style="font-family:Arimo, Arial, Helvetica, sans-serif;font-size:13px;font-weight:700;color:#7a1f2b;text-decoration:underline;">Or come to an info session</a></td>
+  </tr></table></mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#efe4e6" padding="36px 38px" padding-top="36px" padding-right="38px" padding-bottom="36px" padding-left="38px">
+      <mj-column>
+        <mj-text padding="0 10px 18px" padding-top="0" padding-right="10px" padding-bottom="18px" padding-left="10px" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="40" height="40" align="center" valign="middle" bgcolor="#ffffff" style="width:40px;height:40px;background:#ffffff;border-radius:12px;"><img src="%%SITE%%/partner/email/icon-briefcase-ink.png" width="22" height="22" alt="" style="display:block;border:0;width:22px;height:22px;" /></td></tr></table></mj-text>
+        <mj-text font-family="Arimo, Arial, Helvetica, sans-serif" font-size="12px" font-weight="700" letter-spacing="1.5px" color="#7a1f2b" padding="0 10px 12px" padding-top="0" padding-right="10px" padding-bottom="12px" padding-left="10px" line-height="1.6">WHY NOW</mj-text>
+        <mj-text font-family="'Source Serif 4', Georgia, 'Times New Roman', serif" font-size="22px" line-height="1.3" color="#161616" padding="0 40px 14px 10px" padding-top="0" padding-right="40px" padding-bottom="14px" padding-left="10px">AI is doing more of the entry-level work, and employers are hiring fewer people to do it.</mj-text>
+        <mj-text font-family="Arimo, Arial, Helvetica, sans-serif" font-size="15px" line-height="1.55" color="#5e5e5e" padding="0 10px" padding-top="0" padding-right="10px" padding-bottom="0" padding-left="10px">The advice you grew up with (pick a major, polish a résumé, apply online) assumes a market that isn’t there anymore. Founders have always worked in markets like this one.</mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#ffffff" padding="36px 38px 0" padding-top="36px" padding-right="38px" padding-bottom="0" padding-left="38px">
+      <mj-column>
+        <mj-text font-family="Arimo, Arial, Helvetica, sans-serif" font-size="12px" font-weight="700" letter-spacing="1.5px" color="#7a1f2b" padding="0 10px 16px" padding-top="0" padding-right="10px" padding-bottom="16px" padding-left="10px" line-height="1.6">WHAT YOU’LL DO</mj-text>
+        <mj-divider border-color="#e6e6e6" border-width="1px" padding="0 10px" padding-top="0" padding-right="10px" padding-bottom="0" padding-left="10px"></mj-divider>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#ffffff" padding="0 38px" padding-top="0" padding-right="38px" padding-bottom="0" padding-left="38px">
+      
+      <mj-column padding="0 10px" padding-top="0" padding-right="10px" padding-bottom="0" padding-left="10px">
+        <mj-text padding="24px 0 14px" padding-top="24px" padding-right="0" padding-bottom="14px" padding-left="0" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="36" height="36" align="center" valign="middle" bgcolor="#efe4e6" style="width:36px;height:36px;background:#efe4e6;border-radius:10px;"><img src="%%SITE%%/partner/email/icon-target-ink.png" width="20" height="20" alt="" style="display:block;border:0;width:20px;height:20px;" /></td></tr></table></td><td align="right" style="font-family:Arimo, Arial, Helvetica, sans-serif;font-size:14px;font-weight:700;color:#5e5e5e;">01</td></tr></table></mj-text>
+        <mj-text font-family="'Source Serif 4', Georgia, 'Times New Roman', serif" font-size="18px" line-height="1.3" color="#161616" padding="0 0 8px" padding-top="0" padding-right="0" padding-bottom="8px" padding-left="0">Discover your strengths</mj-text>
+        <mj-text font-family="Arimo, Arial, Helvetica, sans-serif" font-size="14px" line-height="1.5" color="#5e5e5e" padding="0 0 22px" padding-top="0" padding-right="0" padding-bottom="22px" padding-left="0">Find where you stand out, talk to people, and pick one place to win.</mj-text>
+      </mj-column>
+      
+      <mj-column padding="0 10px" padding-top="0" padding-right="10px" padding-bottom="0" padding-left="10px">
+        <mj-text padding="24px 0 14px" padding-top="24px" padding-right="0" padding-bottom="14px" padding-left="0" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="36" height="36" align="center" valign="middle" bgcolor="#efe4e6" style="width:36px;height:36px;background:#efe4e6;border-radius:10px;"><img src="%%SITE%%/partner/email/icon-laptop-ink.png" width="20" height="20" alt="" style="display:block;border:0;width:20px;height:20px;" /></td></tr></table></td><td align="right" style="font-family:Arimo, Arial, Helvetica, sans-serif;font-size:14px;font-weight:700;color:#5e5e5e;">02</td></tr></table></mj-text>
+        <mj-text font-family="'Source Serif 4', Georgia, 'Times New Roman', serif" font-size="18px" line-height="1.3" color="#161616" padding="0 0 8px" padding-top="0" padding-right="0" padding-bottom="8px" padding-left="0">Build real work</mj-text>
+        <mj-text font-family="Arimo, Arial, Helvetica, sans-serif" font-size="14px" line-height="1.5" color="#5e5e5e" padding="0 0 22px" padding-top="0" padding-right="0" padding-bottom="22px" padding-left="0">Create a working AI demo and show it to potential employers.</mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#ffffff" padding="0 38px" padding-top="0" padding-right="38px" padding-bottom="0" padding-left="38px"><mj-column><mj-divider border-color="#e6e6e6" border-width="1px" padding="0 10px" padding-top="0" padding-right="10px" padding-bottom="0" padding-left="10px"></mj-divider></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="0 38px 20px" padding-top="0" padding-right="38px" padding-bottom="20px" padding-left="38px">
+      
+      <mj-column padding="0 10px" padding-top="0" padding-right="10px" padding-bottom="0" padding-left="10px">
+        <mj-text padding="24px 0 14px" padding-top="24px" padding-right="0" padding-bottom="14px" padding-left="0" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="36" height="36" align="center" valign="middle" bgcolor="#efe4e6" style="width:36px;height:36px;background:#efe4e6;border-radius:10px;"><img src="%%SITE%%/partner/email/icon-mic-ink.png" width="20" height="20" alt="" style="display:block;border:0;width:20px;height:20px;" /></td></tr></table></td><td align="right" style="font-family:Arimo, Arial, Helvetica, sans-serif;font-size:14px;font-weight:700;color:#5e5e5e;">03</td></tr></table></mj-text>
+        <mj-text font-family="'Source Serif 4', Georgia, 'Times New Roman', serif" font-size="18px" line-height="1.3" color="#161616" padding="0 0 8px" padding-top="0" padding-right="0" padding-bottom="8px" padding-left="0">Tell your story &amp; build connections</mj-text>
+        <mj-text font-family="Arimo, Arial, Helvetica, sans-serif" font-size="14px" line-height="1.5" color="#5e5e5e" padding="0 0 22px" padding-top="0" padding-right="0" padding-bottom="22px" padding-left="0">Tell your story in thirty seconds and build a lasting network.</mj-text>
+      </mj-column>
+      
+      <mj-column padding="0 10px" padding-top="0" padding-right="10px" padding-bottom="0" padding-left="10px">
+        <mj-text padding="24px 0 14px" padding-top="24px" padding-right="0" padding-bottom="14px" padding-left="0" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="36" height="36" align="center" valign="middle" bgcolor="#efe4e6" style="width:36px;height:36px;background:#efe4e6;border-radius:10px;"><img src="%%SITE%%/partner/email/icon-calendar-ink.png" width="20" height="20" alt="" style="display:block;border:0;width:20px;height:20px;" /></td></tr></table></td><td align="right" style="font-family:Arimo, Arial, Helvetica, sans-serif;font-size:14px;font-weight:700;color:#5e5e5e;">04</td></tr></table></mj-text>
+        <mj-text font-family="'Source Serif 4', Georgia, 'Times New Roman', serif" font-size="18px" line-height="1.3" color="#161616" padding="0 0 8px" padding-top="0" padding-right="0" padding-bottom="8px" padding-left="0">Learn live, every week</mj-text>
+        <mj-text font-family="Arimo, Arial, Helvetica, sans-serif" font-size="14px" line-height="1.5" color="#5e5e5e" padding="0 0 22px" padding-top="0" padding-right="0" padding-bottom="22px" padding-left="0">Live online sessions every week, with applied AI in each one.</mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#efe4e6" padding="0" padding-top="0" padding-right="0" padding-bottom="0" padding-left="0">
+      <mj-column width="70%" vertical-align="middle">
+        <mj-text css-class="vc-pad" font-family="'Source Serif 4', Georgia, 'Times New Roman', serif" font-size="40px" line-height="0.8" color="#7a1f2b" padding="30px 30px 10px 48px" padding-top="30px" padding-right="30px" padding-bottom="10px" padding-left="48px">“</mj-text>
+        <mj-text css-class="vc-pad" font-family="'Source Serif 4', Georgia, 'Times New Roman', serif" font-size="19px" line-height="1.4" color="#161616" padding="0 30px 14px 48px" padding-top="0" padding-right="30px" padding-bottom="14px" padding-left="48px">Part of me wants to gatekeep this program.</mj-text>
+        <mj-text css-class="vc-pad" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="12px" font-weight="700" color="#5e5e5e" padding="0 30px 30px 48px" padding-top="0" padding-right="30px" padding-bottom="30px" padding-left="48px" line-height="1.6">Josh, freshman · Vantage Fellow</mj-text>
+      </mj-column>
+      <mj-column width="30%" vertical-align="top">
+        <mj-image src="%%SITE%%/partner/email/josh.jpg" alt="Josh" width="180px" align="right" padding="0" padding-top="0" padding-right="0" padding-bottom="0" padding-left="0"></mj-image>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#ffffff" padding="36px 38px 0" padding-top="36px" padding-right="38px" padding-bottom="0" padding-left="38px">
+      <mj-column>
+        <mj-text font-family="Arimo, Arial, Helvetica, sans-serif" font-size="12px" font-weight="700" letter-spacing="1.5px" color="#7a1f2b" padding="0 10px 8px" padding-top="0" padding-right="10px" padding-bottom="8px" padding-left="10px" line-height="1.6">FROM OUR FIRST FELLOWS</mj-text>
+        <mj-divider border-color="#e6e6e6" border-width="1px" padding="0 10px" padding-top="0" padding-right="10px" padding-bottom="0" padding-left="10px"></mj-divider>
+      </mj-column>
+    </mj-section>
+    
+    <mj-section background-color="#ffffff" padding="0 38px" padding-top="0" padding-right="38px" padding-bottom="0" padding-left="38px">
+      <mj-column>
+        <mj-text padding="18px 10px" padding-top="18px" padding-right="10px" padding-bottom="18px" padding-left="10px" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="vc-stack"><tr>
+          <td valign="middle" width="56" style="width:56px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="40" height="40" align="center" valign="middle" bgcolor="#efe4e6" style="width:40px;height:40px;background:#efe4e6;border-radius:12px;"><img src="%%SITE%%/partner/email/icon-rocket-ink.png" width="22" height="22" alt="" style="display:block;border:0;width:22px;height:22px;" /></td></tr></table></td>
+          <td class="vc-st-gap" valign="middle" width="170" style="width:170px;font-family:'Source Serif 4', Georgia, 'Times New Roman', serif;font-size:44px;line-height:48px;color:#7a1f2b;white-space:nowrap;">+105%</td>
+          <td class="vc-st-gap" valign="middle" style="font-family:Arimo, Arial, Helvetica, sans-serif;"><div style="font-size:14px;font-weight:700;color:#161616;">Career Confidence Score</div><div style="padding-top:6px;font-size:13px;line-height:19px;color:#5e5e5e;">Ten career skills, self-rated by Fellows at orientation and at finish.</div></td>
+        </tr></table></mj-text>
+      </mj-column>
+    </mj-section>
+    
+    <mj-section background-color="#ffffff" padding="0 38px" padding-top="0" padding-right="38px" padding-bottom="0" padding-left="38px">
+      <mj-column>
+        <mj-text padding="18px 10px" padding-top="18px" padding-right="10px" padding-bottom="18px" padding-left="10px" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="vc-stack"><tr>
+          <td valign="middle" width="56" style="width:56px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="40" height="40" align="center" valign="middle" bgcolor="#efe4e6" style="width:40px;height:40px;background:#efe4e6;border-radius:12px;"><img src="%%SITE%%/partner/email/icon-award-ink.png" width="22" height="22" alt="" style="display:block;border:0;width:22px;height:22px;" /></td></tr></table></td>
+          <td class="vc-st-gap" valign="middle" width="170" style="width:170px;font-family:'Source Serif 4', Georgia, 'Times New Roman', serif;font-size:44px;line-height:48px;color:#7a1f2b;white-space:nowrap;">100</td>
+          <td class="vc-st-gap" valign="middle" style="font-family:Arimo, Arial, Helvetica, sans-serif;"><div style="font-size:14px;font-weight:700;color:#161616;">Net Promoter Score</div><div style="padding-top:6px;font-size:13px;line-height:19px;color:#5e5e5e;">How likely Fellows are to recommend Vantage Career.</div></td>
+        </tr></table></mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#ffffff" padding="0 0 24px" padding-top="0" padding-right="0" padding-bottom="24px" padding-left="0"><mj-column><mj-spacer height="8px"></mj-spacer></mj-column></mj-section>
+    <mj-section background-color="#5c1720" padding="40px 38px 44px" padding-top="40px" padding-right="38px" padding-bottom="44px" padding-left="38px">
+      <mj-column>
+        <mj-text padding="0 10px 18px" padding-top="0" padding-right="10px" padding-bottom="18px" padding-left="10px" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="40" height="40" align="center" valign="middle" bgcolor="#73373f" style="width:40px;height:40px;background:#73373f;border-radius:12px;"><img src="%%SITE%%/partner/email/icon-clock-white.png" width="22" height="22" alt="" style="display:block;border:0;width:22px;height:22px;" /></td></tr></table></mj-text>
+        <mj-text font-family="Arimo, Arial, Helvetica, sans-serif" font-size="12px" font-weight="700" letter-spacing="1.5px" color="#ffffff" padding="0 10px 12px" padding-top="0" padding-right="10px" padding-bottom="12px" padding-left="10px" line-height="1.6">%%COURSE%% · %%TERM_CAPS%%</mj-text>
+        <mj-text font-family="'Source Serif 4', Georgia, 'Times New Roman', serif" font-size="28px" line-height="1.25" color="#ffffff" padding="0 10px 14px" padding-top="0" padding-right="10px" padding-bottom="14px" padding-left="10px">Registration opens %%OPENS%%.</mj-text>
+        <mj-text font-family="Arimo, Arial, Helvetica, sans-serif" font-size="15px" line-height="1.55" color="#ffffff" padding="0 60px 24px 10px" padding-top="0" padding-right="60px" padding-bottom="24px" padding-left="10px">%%AUDIENCE%%. %%PRICE%%. No résumé needed: start where you are.</mj-text>
+        <mj-text padding="0 10px" padding-top="0" padding-right="10px" padding-bottom="0" padding-left="10px" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="vc-cta"><tr>
+    <td bgcolor="#ffffff" style="background:#ffffff;border-radius:4px;"><a href="%%PAGE%%" style="display:inline-block;padding:14px 22px;font-family:Arimo, Arial, Helvetica, sans-serif;font-size:15px;font-weight:700;line-height:18px;color:#5c1720;text-decoration:none;white-space:nowrap;">Reserve your spot&nbsp;&nbsp;→</a></td>
+    
+  </tr></table></mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#ffffff" padding="32px 0 36px" padding-top="32px" padding-right="0" padding-bottom="36px" padding-left="0">
+      <mj-column>
+        <mj-text css-class="vc-pad" padding="0 48px 16px" padding-top="0" padding-right="48px" padding-bottom="16px" padding-left="48px" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="16px" line-height="1.6" color="#161616"><img src="%%LOGO%%" alt="%%NAME%%" height="23" style="display:block;height:23px;width:auto;max-width:260px;border:0;" /><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;"><tr><td valign="middle" style="font-family:Arimo, Arial, Helvetica, sans-serif;font-size:9px;font-weight:700;letter-spacing:1px;color:#7b7b7b;padding-right:8px;">POWERED BY</td><td valign="middle"><img src="%%SITE%%/partner/email/vantage-lockup-green.png" alt="Vantage Career" width="52" style="display:block;width:52px;height:auto;border:0;" /></td></tr></table></mj-text>
+        <mj-divider border-color="#e6e6e6" border-width="1px" padding="0 48px 16px" padding-top="0" padding-right="48px" padding-bottom="16px" padding-left="48px"></mj-divider>
+        <mj-text css-class="vc-pad" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="11px" line-height="1.5" color="#7b7b7b" padding="0 48px 14px" padding-top="0" padding-right="48px" padding-bottom="14px" padding-left="48px">%%HOST%% · %%NAME%% · %%ADDRESS%%</mj-text>
+        <mj-text css-class="vc-pad" font-family="Arimo, Arial, Helvetica, sans-serif" font-size="11px" line-height="1.5" color="#7b7b7b" padding="0 48px" padding-top="0" padding-right="48px" padding-bottom="0" padding-left="48px">You’re receiving this because you’re a %%NAME%% student. <a href="{{unsubscribe}}" style="color:#7b7b7b;text-decoration:underline;">Unsubscribe</a></mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

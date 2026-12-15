@@ -230,6 +230,8 @@ const firstFamily = (stack: string) => {
 export interface BrandResult {
   url: string;
   name: string;
+  /** ADDED for the CRM: what the school calls itself, counted across its own page. */
+  officialName: string | null;
   description: string;
   logos: { src: string; kind: string; svg?: string }[];
   photos: { src: string; alt: string }[];
@@ -240,6 +242,23 @@ export interface BrandResult {
   bodyFont: string | null;
   style: { buttonColor: string | null; buttonText: string | null; radius: string | null; uppercaseHeadings: boolean };
   notes: string[];
+}
+
+/**
+ * ADDED for the CRM. The page title is often just "Home", so this counts every
+ * university-shaped name in the page's text and image descriptions and takes
+ * the most common one. It is what the checklist compares our typing against.
+ */
+export function officialName(html: string): string | null {
+  const body = html.replace(/<(script|style|noscript)[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+  const alts = [...html.matchAll(/\balt=["']([^"']+)/gi)].map((m) => m[1]).join(' | ');
+  const text = decode(`${body.replace(/<[^>]+>/g, ' | ')} | ${alts}`).replace(/\s+/g, ' ');
+  const W = "[A-Z][\\w'&-]+";
+  const rx = new RegExp(`\\b(University (?:of|at) ${W}(?: ${W}){0,3}|${W}(?: ${W}){0,3} (?:University|College|Institute of Technology))\\b`, 'g');
+  const counts = new Map<string, number>();
+  for (const m of text.matchAll(rx)) counts.set(m[1]!, (counts.get(m[1]!) ?? 0) + 1);
+  const [best] = [...counts].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length);
+  return best && best[1] >= 2 ? best[0] : null;
 }
 
 /** Make an inline <svg> stand alone as a file: namespace + a real size. */
@@ -496,6 +515,7 @@ export async function extractBrand(input: string): Promise<BrandResult> {
   return {
     url: page.url,
     name: decode(name).trim(),
+    officialName: officialName(html),
     description: decode(description).trim(),
     logos: logos.sort((a, b) => b.score - a.score).slice(0, 8).map(({ src, kind, svg }) => ({ src, kind, ...(svg ? { svg } : {}) })),
     photos: photos.sort((a, b) => b.score - a.score).slice(0, 12).map(({ src, alt }) => ({ src, alt })),

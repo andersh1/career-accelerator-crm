@@ -1,444 +1,321 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 /**
- * One school: what we know, what we are waiting on, and the things we can
- * produce from it.
+ * One school, one screen: the facts on the left, the result on the right.
  *
- * The missing-facts list is generated from the record, so it cannot go stale
- * and nobody has to keep a separate checklist. Each entry is a field on this
- * page, so the chase and the fix are the same screen.
+ * The left side is a checklist you fill in, not a form you submit. It opens on
+ * the first unfinished section and moves on as each is ticked. Everything
+ * saves by itself, and every save is to the DRAFT: the public page only
+ * changes from the launch panel.
  */
 
-import { useEffect, useState, useCallback } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import {
-  ArrowLeft, Loader2, Check, CalendarPlus, Plus, Trash2, ExternalLink, TriangleAlert, Globe,
-  Download, Palette, Mail, Copy,
-} from "lucide-react";
-import type { School } from "@/lib/school";
-import BrandPicker, { type BrandPull } from "@/components/crm/BrandPicker";
-import SchoolPreview from "@/components/crm/SchoolPreview";
-import SchoolChecklist from "@/components/crm/SchoolChecklist";
+import Link from "next/link";
+import { ArrowLeft, Check, ChevronDown, ClipboardCopy, ExternalLink, Loader2, Plus, Rocket, Trash2 } from "lucide-react";
+import { COURSE_DEFAULTS, parseSchool, publicUrl, type PlannedSession, type School } from "@/lib/school";
+import { askMessage, canTick, changes, checklist, standing, type Item, type Patch, type Section } from "@/lib/school-checklist";
+import BrandChoice, { type Pull } from "@/components/crm/schools/BrandChoice";
+import Preview, { type PreviewHandle, type View } from "@/components/crm/schools/Preview";
+import LaunchPanel, { type Proof } from "@/components/crm/schools/LaunchPanel";
+import { api, Btn, C, Input, inputClass, Note, post } from "@/components/crm/schools/ui";
 
-const INK = "#14211f";
-const MUTED = "#5a6663";
-const FAINT = "#949598";
-const LINE = "#e4e0d6";
-const GREEN = "#086c64";
-const TINT = "#edf5f4";
-const SURFACE = "#f1efe8";
-const WARN = "#b45309";
+interface State {
+  school: School; publishedAt: string | null;
+  sessions: { slug: string; startsAt: string; signedUp: number }[];
+  examples: { approved: boolean; by?: string; at?: string };
+  proof?: Proof;
+}
 
-type Session = {
-  id: string; slug: string; title: string; startsAt: string;
-  visibility: string; _count: { registrations: number };
-};
-type Data = {
-  slug: string; publishedAt: string | null; profile: School;
-  missing: { label: string; owner: string }[]; sessions: Session[];
+/** Which section holds the field behind a piece of the preview. */
+const HOME: Record<string, string> = {
+  name: "school", shortName: "school", collegeName: "school", logo: "school", color: "school", photo: "school",
+  courseNumber: "course", termLabel: "course", termDates: "course", meetingPattern: "course", facultyOfRecord: "course", credits: "course", audience: "course", price: "course",
+  registrationOpensOn: "register", registrationUrl: "register", sessions: "sessions", meetingUrl: "sessions",
+  contactName: "people", contactEmail: "people", jobAnswer: "people", address: "people", examples: "examples",
 };
 
-type SchoolPatch = Omit<Partial<School>, "course" | "contact" | "brand"> & {
-  course?: Partial<School["course"]>;
-  contact?: Partial<School["contact"]>;
-  brand?: Partial<School["brand"]>;
-};
+const when = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
-/**
- * Where the partner pages are served from.
- *
- * A hardcoded production URL is wrong on a preview build: the branch's own LMS
- * preview has the route and production does not until the branch is merged, so
- * the Preview button would send you to a 404 on the very deployment you are
- * testing. Set NEXT_PUBLIC_LMS_BASE_URL on a preview deployment to point at
- * that branch's LMS preview; production needs nothing.
- */
-const LMS_BASE = (process.env.NEXT_PUBLIC_LMS_BASE_URL ?? "https://lms.vantagecareer.co").replace(/\/$/, "");
+function merge(s: School, p: Patch): School {
+  const n: Record<string, unknown> = { ...s };
+  for (const [k, v] of Object.entries(p)) {
+    n[k] = v && typeof v === "object" && !Array.isArray(v) ? { ...(s[k as keyof School] as object), ...v } : v;
+  }
+  return parseSchool(n) ?? s;
+}
 
-const field = { width: "100%", padding: "10px 12px", fontSize: 14, borderRadius: 12, border: `1px solid ${LINE}`, outline: "none" } as const;
-
-export default function SchoolDetailPage() {
+export default function SchoolStudio() {
   const { slug } = useParams<{ slug: string }>();
-  const [data, setData] = useState<Data | null>(null);
-  const [draft, setDraft] = useState<School | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  // Bumped on every successful save so the preview refetches the real page.
-  const [previewVersion, setPreviewVersion] = useState(0);
-  const [saved, setSaved] = useState(false);
+  const [state, setState] = useState<State | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState<"" | "saving" | "saved">("");
+  const [version, setVersion] = useState(0);
+  const [open, setOpen] = useState<string | null>(null);
+  const [view, setView] = useState<View>("page");
+  const [launching, setLaunching] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [pull, setPull] = useState<Pull | null>(null);
+  const preview = useRef<PreviewHandle>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-  const [copied, setCopied] = useState<string | null>(null);
-
-  const [pull, setPull] = useState<BrandPull | null>(null);
-  const [pulling, setPulling] = useState(false);
-
-  const [dates, setDates] = useState<string[]>([""]);
-  const [meetingUrl, setMeetingUrl] = useState("");
-  const [scheduling, setScheduling] = useState(false);
-
-  const load = useCallback(async () => {
-    const res = await fetch(`/api/crm/schools/${slug}`);
-    const d = await res.json();
-    if (!res.ok) return setError(d.error ?? "Could not load this school.");
-    setData(d); setDraft(d.profile);
+  useEffect(() => {
+    api<State>(`/api/crm/schools/${slug}`).then((v) => {
+      setState(v);
+      const secs = checklist(v.school);
+      setOpen((secs.find((x) => !x.checked) ?? { id: null }).id);
+    }).catch((e) => setError(e.message));
   }, [slug]);
 
-  useEffect(() => { void load(); }, [load]);
+  /** Saves run one at a time, in order, so a slow one can never land on top of a newer one. */
+  const write = useCallback((body: object) => {
+    setSaving("saving"); setError("");
+    const run = queue.current.then(() => api<State>(`/api/crm/schools/${slug}`, post(body, "PATCH")));
+    queue.current = run.catch(() => undefined);
+    return run.then((v) => { setState(v); setSaving("saved"); setVersion((n) => n + 1); return v; })
+      .catch((e) => { setSaving(""); setError((e as Error).message); return null; });
+  }, [slug]);
 
-  // Omit before intersecting: a plain `Partial<School> & { course?: Partial<...> }`
-  // intersects course with its own full type, so TypeScript then demands every
-  // course field on a patch that sets one.
-  function edit(patch: SchoolPatch) {
-    setDraft((d) => d && ({
-      ...d, ...patch,
-      course: { ...d.course, ...(patch.course ?? {}) },
-      contact: { ...d.contact, ...(patch.contact ?? {}) },
-      brand: { ...d.brand, ...(patch.brand ?? {}) },
-    }));
-    setSaved(false);
+  const save = useCallback((patch: Patch) => {
+    setState((s) => (s ? { ...s, school: merge(s.school, patch) } : s));
+    void write({ patch });
+  }, [write]);
+
+  // Read their site again when someone opens the brand section, or when this
+  // record predates the name check.
+  const site = state?.school.brand.website;
+  const needsName = Boolean(state && site && state.school.brand.officialName === undefined);
+  useEffect(() => {
+    if (!site || pull || !(open === "school" || needsName)) return;
+    api<Pull>(`/api/crm/schools/brand?url=${encodeURIComponent(site)}`).then((p) => {
+      setPull(p);
+      if (needsName) void write({ patch: { brand: { officialName: p.officialName } } });
+    }).catch(() => undefined);
+  }, [site, open, pull, needsName, write]);
+
+  const sections = useMemo(() => (state ? checklist(state.school) : []), [state]);
+
+  if (!state) return (
+    <div className="max-w-xl mx-auto px-6 py-16 text-center">
+      {error ? <><Note tone="red">{error}</Note><Link href="/schools" className="inline-block mt-4 text-sm font-semibold" style={{ color: C.green }}>Back to Schools</Link></>
+        : <p className="inline-flex items-center gap-2 text-sm" style={{ color: C.faint }}><Loader2 size={16} className="animate-spin" /> Loading</p>}
+    </div>
+  );
+
+  const { school, publishedAt, examples } = state;
+  const live = Boolean(publishedAt && school.live);
+  const at = standing(sections);
+  const diff = live ? changes(school) : [];
+  const ask = askMessage(school, sections);
+  const asks = sections.flatMap((x) => x.items).filter((i) => i.owner === "school" && i.level === "missing" && i.ask).length;
+
+  function goTo(field: string) {
+    const home = HOME[field] ?? null;
+    setOpen(home);
+    setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-field="${field}"]`);
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      el?.querySelector<HTMLElement>("input,textarea,select,button")?.focus({ preventScroll: true });
+    }, 60);
   }
 
-  async function save(publish?: boolean) {
-    if (!draft) return;
-    setSaving(true); setError(null);
-    try {
-      const res = await fetch(`/api/crm/schools/${slug}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile: draft, ...(publish === undefined ? {} : { publish }) }),
-      });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.error ?? "Could not save.");
-      setSaved(true); setPreviewVersion((v) => v + 1); await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save.");
-    } finally { setSaving(false); }
+  async function tick(sec: Section, on: boolean) {
+    const v = await write({ tick: { section: sec.id, on, print: sec.print } });
+    if (v && on) setOpen(checklist(v.school).find((x) => !x.checked)?.id ?? null);
   }
 
-  function copy(what: string, value: string) {
-    void navigator.clipboard.writeText(value).then(() => {
-      setCopied(what);
-      setTimeout(() => setCopied((c) => (c === what ? null : c)), 1800);
-    });
+  async function takeDown() {
+    if (!window.confirm(`Take ${school.shortName}'s page down? Anyone with the link will see "not found". Info sessions stay open, because people may be signed up.`)) return;
+    try { setState(await api<State>(`/api/crm/schools/${slug}/launch`, { method: "DELETE" })); } catch (e) { setError((e as Error).message); }
   }
 
-  /** The logo as a file, because the brand kit's form takes an upload. */
-  function downloadLogo() {
-    if (!draft?.logo) return;
-    const a = document.createElement("a");
-    a.href = draft.logo;
-    a.download = `${data?.slug ?? "school"}-logo${draft.logo.includes("image/svg") ? ".svg" : ".png"}`;
-    a.click();
-  }
-
-  async function pullBrand() {
-    const site = draft?.brand.website?.trim();
-    if (!site) return setError("Add their website first.");
-    setPulling(true); setError(null);
-    try {
-      const res = await fetch(`/api/crm/schools/brand?url=${encodeURIComponent(site)}`);
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.error ?? "Could not read that site.");
-      setPull(d);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not read that site.");
-    } finally { setPulling(false); }
-  }
-
-  async function schedule() {
-    const picked = dates.map((d) => d.trim()).filter(Boolean);
-    if (picked.length === 0) return setError("Pick at least one date and time.");
-    setScheduling(true); setError(null);
-    try {
-      const res = await fetch(`/api/crm/schools/${slug}/sessions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dates: picked, meetingUrl: meetingUrl.trim() || undefined }),
-      });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.error ?? "Could not schedule.");
-      setDates([""]); setMeetingUrl(""); await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not schedule.");
-    } finally { setScheduling(false); }
-  }
-
-  if (error && !data) return <div className="max-w-2xl mx-auto px-6 py-16"><p className="text-sm" style={{ color: WARN }}>{error}</p></div>;
-  if (!data || !draft) return <div className="flex items-center gap-2 py-16 justify-center" style={{ color: FAINT }}><Loader2 size={16} className="animate-spin" /><span className="text-sm">Loading…</span></div>;
-
-  const theirs = data.missing.filter((m) => m.owner === "school");
-  const ready = data.missing.length === 0;
+  const point = (id: string) => preview.current?.point(id);
+  const hint = at.blockers.length ? `${at.blockers.length} still to fill in or fix` : at.unchecked.length ? `Still to check: ${at.unchecked.join(", ")}` : live ? "Everything is checked" : "Everything is checked. Ready when you are.";
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
-      <Link href="/schools" className="inline-flex items-center gap-1.5 text-sm mb-6" style={{ color: MUTED }}>
-        <ArrowLeft size={15} /> Schools
-      </Link>
-
-      <div className="flex items-start justify-between gap-4 mb-6">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold truncate" style={{ color: INK }}>{draft.name}</h1>
-          <p className="text-sm" style={{ color: MUTED }}>
-            <code>/{data.slug}</code> · {data.publishedAt ? "published" : "not published"}
+    <div className="flex flex-col lg:h-full p-4 sm:p-5 gap-4">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <Link href="/schools" aria-label="Back to Schools" className="w-9 h-9 grid place-items-center rounded-lg border bg-white" style={{ borderColor: C.line, color: C.muted }}><ArrowLeft size={16} /></Link>
+        <div className="min-w-0 mr-auto">
+          <h1 className="text-xl font-bold truncate" style={{ color: C.ink }}>{school.name}</h1>
+          <p className="text-[13px]" style={{ color: C.muted }}>
+            {live ? <a href={publicUrl(school.slug)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold" style={{ color: C.green }}>Live at vantagecareer.co/{school.slug} <ExternalLink size={12} /></a> : "Draft. Nobody outside the CRM can see it."}
+            <span aria-live="polite" className="ml-3">{saving === "saving" ? "Saving" : saving === "saved" ? "All changes saved" : ""}</span>
           </p>
         </div>
-        <a href={`${LMS_BASE}/${data.slug}`} target="_blank" rel="noreferrer"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-xl border shrink-0 hover:bg-slate-50"
-          style={{ borderColor: LINE, color: INK }}>
-          <ExternalLink size={14} /> Preview
-        </a>
-      </div>
+        <p className="text-[13px] text-right hidden sm:block" style={{ color: C.muted }}>{live && diff.length ? `${diff.length} unpublished ${diff.length === 1 ? "change" : "changes"}. ` : ""}{hint}</p>
+        {live && <Btn onClick={() => void takeDown()}>Take it down</Btn>}
+        {(!live || diff.length > 0) && <Btn kind="main" disabled={!at.ready || saving === "saving"} onClick={() => setLaunching(true)} title={at.ready ? undefined : hint}><Rocket size={15} /> {live ? "Publish changes" : "Review and launch"}</Btn>}
+      </header>
 
-      {/* What we are waiting on, generated from the record */}
-      {theirs.length > 0 && (
-        <div className="rounded-2xl border p-5 mb-4" style={{ borderColor: "#f0d9c0", background: "#fdf6ec" }}>
-          <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: WARN }}>
-            Waiting on {draft.shortName}
-          </p>
-          <p className="text-sm" style={{ color: "#7c4a07" }}>{theirs.map((m) => m.label).join(" · ")}</p>
-        </div>
-      )}
+      {error && <Note tone="red">{error}</Note>}
 
-      {/* The facts, as they come in */}
-      <div className="rounded-2xl border p-5 space-y-4 mb-4" style={{ borderColor: LINE, background: "#fff" }}>
-        <p className="text-sm font-semibold" style={{ color: INK }}>Course</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Course number</span>
-            <input style={field} value={draft.course.courseNumber ?? ""} placeholder="BUS 301"
-              onChange={(e) => edit({ course: { courseNumber: e.target.value || null } })} /></label>
-          <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Term</span>
-            <input style={field} value={draft.course.termLabel}
-              onChange={(e) => edit({ course: { termLabel: e.target.value } })} /></label>
-          <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Starts</span>
-            <input style={field} type="date" value={draft.course.startsOn ?? ""}
-              onChange={(e) => edit({ course: { startsOn: e.target.value || null } })} /></label>
-          <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Ends</span>
-            <input style={field} type="date" value={draft.course.endsOn ?? ""}
-              onChange={(e) => edit({ course: { endsOn: e.target.value || null } })} /></label>
-          <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Meets</span>
-            <input style={field} value={draft.course.meetingPattern ?? ""} placeholder="Tuesdays 6:30 to 8 PM ET"
-              onChange={(e) => edit({ course: { meetingPattern: e.target.value || null } })} /></label>
-          <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Faculty of record</span>
-            <input style={field} value={draft.course.facultyOfRecord ?? ""}
-              onChange={(e) => edit({ course: { facultyOfRecord: e.target.value || null } })} /></label>
-          <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Registration opens</span>
-            <input style={field} type="date" value={draft.course.registrationOpensOn ?? ""}
-              onChange={(e) => edit({ course: { registrationOpensOn: e.target.value || null } })} /></label>
-          <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Registration link</span>
-            <input style={field} value={draft.course.registrationUrl ?? ""} placeholder="https://…"
-              onChange={(e) => edit({ course: { registrationUrl: e.target.value || null } })} /></label>
-          <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Contact name</span>
-            <input style={field} value={draft.contact.name ?? ""}
-              onChange={(e) => edit({ contact: { name: e.target.value || null } })} /></label>
-          <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Contact email</span>
-            <input style={field} value={draft.contact.email ?? ""}
-              onChange={(e) => edit({ contact: { email: e.target.value || null } })} /></label>
-          <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Logo URL</span>
-            {/* A logo picked above is stored as a copy, so there is no URL to show
-                and a hundred kilobytes of base64 in a text box helps nobody. The
-                field stays available for pasting a direct link instead. */}
-            {draft.logo?.startsWith("data:") ? (
-              <div className="flex items-center gap-2" style={{ ...field, display: "flex", background: "#faf9f6" }}>
-                <span className="text-sm flex-1" style={{ color: MUTED }}>Copied from their site</span>
-                <button type="button" onClick={() => edit({ logo: null })}
-                  className="text-xs font-semibold shrink-0" style={{ color: GREEN }}>Clear</button>
+      <div className="flex flex-col lg:flex-row gap-4 lg:flex-1 lg:min-h-0">
+        <div className="lg:w-[430px] shrink-0 lg:overflow-y-auto lg:pb-20 space-y-3 scrollbar-thin">
+          <div className="rounded-2xl border bg-white p-4" style={{ borderColor: C.line }}>
+            <div className="flex items-baseline justify-between text-sm"><strong style={{ color: C.ink }}>{at.done} of {at.total} facts in</strong><span style={{ color: C.muted }}>{sections.filter((x) => x.checked).length} of {sections.length} sections checked</span></div>
+            <div className="h-2 rounded-full mt-2 overflow-hidden" style={{ background: "#ece8dd" }}><div className="h-full rounded-full transition-all" style={{ width: `${(at.done / at.total) * 100}%`, background: C.green }} /></div>
+            {ask && (
+              <div className="flex items-center gap-3 mt-3 pt-3 border-t" style={{ borderColor: C.line }}>
+                <p className="text-[13px] flex-1" style={{ color: C.muted }}>{asks} of these only {school.shortName} can answer.</p>
+                <Btn className="!min-h-[36px]" onClick={() => { void navigator.clipboard.writeText(ask).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500); }); }}>{copied ? <><Check size={14} /> Copied</> : <><ClipboardCopy size={14} /> Copy the email asking them</>}</Btn>
               </div>
-            ) : (
-              <input style={field} value={draft.logo ?? ""} placeholder="https://…"
-                onChange={(e) => edit({ logo: e.target.value || null })} />
-            )}</label>
-          <label className="block"><span className="block text-xs font-semibold mb-1" style={{ color: INK }}>Brand colour</span>
-            <div className="flex items-center gap-2">
-              <input style={field} value={draft.color ?? ""} placeholder="#1c2b48"
-                onChange={(e) => edit({ color: e.target.value || null })} />
-              <span className="w-10 h-10 rounded-xl border shrink-0" style={{ background: draft.color ?? "transparent", borderColor: LINE }} />
-            </div></label>
-        </div>
-        <div className="flex items-center gap-3 pt-1">
-          <button onClick={() => void save()} disabled={saving}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-60" style={{ background: GREEN }}>
-            {saving ? "Saving…" : "Save"}
-          </button>
-          {saved && <span className="inline-flex items-center gap-1.5 text-sm" style={{ color: GREEN }}><Check size={15} /> Saved</span>}
-        </div>
-      </div>
-
-      {/* Brand: re-pullable, because a school's site changes and because the
-          logo is usually picked later than the record is created. */}
-      <div className="rounded-2xl border p-5 mb-4" style={{ borderColor: LINE, background: "#fff" }}>
-        <div className="flex items-center gap-2 mb-1">
-          <Palette size={15} style={{ color: GREEN }} />
-          <p className="text-sm font-semibold" style={{ color: INK }}>Brand</p>
-        </div>
-        <p className="text-xs mb-4" style={{ color: MUTED }}>
-          Read from their website and shown for you to confirm. Nothing is applied until you pick it.
-        </p>
-
-        <div className="flex gap-2 mb-4">
-          <input style={field} value={draft.brand.website ?? ""} placeholder="newhaven.edu"
-            onChange={(e) => edit({ brand: { website: e.target.value || undefined } })}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void pullBrand(); } }} />
-          <button onClick={() => void pullBrand()} disabled={pulling}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white shrink-0 disabled:opacity-60"
-            style={{ background: GREEN }}>
-            {pulling ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
-            {pulling ? "Reading…" : pull ? "Read again" : "Pull brand"}
-          </button>
-        </div>
-
-        {pull ? (
-          <BrandPicker
-            pull={pull}
-            color={draft.color} onColor={(v) => edit({ color: v })}
-            logo={draft.logo} onLogo={(v) => edit({ logo: v })}
-            photo={draft.brand.photos?.[0] ?? null}
-            onPhoto={(v) => edit({ brand: { photos: v
-              ? [v, ...(draft.brand.photos ?? []).filter((x) => x !== v)]
-              : (draft.brand.photos ?? []).slice(1) } })}
-          />
-        ) : (
-          <div className="flex items-center gap-3">
-            {draft.logo
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={draft.logo} alt="" style={{ maxHeight: 40, maxWidth: 160, objectFit: "contain" }} />
-              : <span className="text-xs" style={{ color: MUTED }}>No logo yet, so the page shows their name as text.</span>}
-            {draft.color && <span className="w-8 h-8 rounded-lg border shrink-0" style={{ background: draft.color, borderColor: LINE }} />}
+            )}
           </div>
-        )}
-        <p className="text-xs mt-3" style={{ color: FAINT }}>
-          Remember to Save below after picking.
-        </p>
-      </div>
 
-      {/* Info sessions, produced from the record */}
-      <div className="rounded-2xl border p-5 mb-4" style={{ borderColor: LINE, background: "#fff" }}>
-        <div className="flex items-center gap-2 mb-1">
-          <CalendarPlus size={15} style={{ color: GREEN }} />
-          <p className="text-sm font-semibold" style={{ color: INK }}>Info sessions</p>
-        </div>
-        <p className="text-xs mb-4" style={{ color: MUTED }}>
-          These become ordinary CRM events, so registration, reminders and follow-up all work as they already do.
-          The landing page names the dates and links the button.
-        </p>
-
-        {data.sessions.length > 0 && (
-          <div className="space-y-2 mb-4">
-            {data.sessions.map((s) => (
-              <div key={s.id} className="flex items-center gap-3 p-3 rounded-xl" style={{ background: SURFACE }}>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm truncate" style={{ color: INK }}>
-                    {new Date(s.startsAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
-                  </p>
-                  <code className="text-xs" style={{ color: FAINT }}>{s.slug}</code>
-                </div>
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-full shrink-0" style={{ background: TINT, color: GREEN }}>
-                  {s._count.registrations} registered
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="space-y-2">
-          {dates.map((d, i) => (
-            <div key={i} className="flex gap-2">
-              <input style={field} type="datetime-local" value={d}
-                onChange={(e) => setDates((xs) => xs.map((x, j) => (j === i ? e.target.value : x)))} />
-              {dates.length > 1 && (
-                <button onClick={() => setDates((xs) => xs.filter((_, j) => j !== i))}
-                  className="px-3 rounded-xl border shrink-0 hover:bg-slate-50" style={{ borderColor: LINE, color: FAINT }}>
-                  <Trash2 size={14} />
+          {sections.map((sec) => {
+            const left = sec.items.filter((i) => (i.level === "missing" && i.needed !== "optional") || i.level === "error").length;
+            const isOpen = open === sec.id;
+            return (
+              <section key={sec.id} className="rounded-2xl border bg-white" style={{ borderColor: isOpen ? C.green : C.line }}>
+                <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : sec.id)} className="w-full flex items-center gap-3 px-4 min-h-[56px] text-left">
+                  <span className="w-6 h-6 rounded-full grid place-items-center shrink-0" style={sec.checked ? { background: C.green, color: "#fff" } : { border: `2px solid ${left ? "#e0b35c" : C.green}` }}>{sec.checked && <Check size={14} strokeWidth={3} />}</span>
+                  <span className="flex-1 font-semibold" style={{ color: C.ink }}>{sec.title}</span>
+                  <span className="text-[13px]" style={{ color: sec.checked ? C.muted : left ? C.amber : C.green }}>{sec.checked ? `${sec.checked.by}, ${when(sec.checked.at)}` : left ? `${left} to go` : "Read and tick"}</span>
+                  <ChevronDown size={16} className={`transition-transform ${isOpen ? "rotate-180" : ""}`} style={{ color: C.faint }} />
                 </button>
-              )}
-            </div>
-          ))}
-          <button onClick={() => setDates((xs) => [...xs, ""])}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: GREEN }}>
-            <Plus size={13} /> Another date
-          </button>
-          <input style={{ ...field, marginTop: 8 }} value={meetingUrl} placeholder="Zoom link (optional, can be added later)"
-            onChange={(e) => setMeetingUrl(e.target.value)} />
-          <button onClick={() => void schedule()} disabled={scheduling}
-            className="w-full py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-60 mt-1" style={{ background: GREEN }}>
-            {scheduling ? "Scheduling…" : "Schedule these sessions"}
-          </button>
+                {isOpen && (
+                  <div className="px-4 pb-4 space-y-4">
+                    <Fields sec={sec} school={school} save={save} point={point} pull={pull} signedUp={state.sessions} />
+                    <div className="pt-3 border-t" style={{ borderColor: C.line }}>
+                      {sec.checked
+                        ? <Btn onClick={() => void tick(sec, false)}>Undo the tick</Btn>
+                        : <Btn kind="main" className="w-full" disabled={!canTick(sec) || saving === "saving"} onClick={() => void tick(sec, true)}><Check size={15} /> I have read this and it is right</Btn>}
+                    </div>
+                  </div>
+                )}
+              </section>
+            );
+          })}
+
+          <section className="rounded-2xl border bg-white p-4" style={{ borderColor: C.line }} data-field="examples">
+            <p className="font-semibold" style={{ color: C.ink }}>The three student examples</p>
+            <p className="text-[13px] mt-1 mb-3" style={{ color: C.muted }}>“Don&apos;t tell an employer you can do the job. Show them.” One names Morgan Stanley. The section stays off every school&apos;s page until Dan confirms all three are true.</p>
+            <label className="flex gap-3 items-start text-sm font-semibold cursor-pointer" style={{ color: C.ink }}>
+              <input type="checkbox" checked={examples.approved} className="mt-0.5 w-[18px] h-[18px] accent-teal-700"
+                onChange={(e) => { const approved = e.target.checked; api<State["examples"]>("/api/crm/schools/examples", post({ approved })).then((x) => { setState((s) => (s ? { ...s, examples: x } : s)); setVersion((n) => n + 1); }).catch((x) => setError(x.message)); }} />
+              <span>Dan has confirmed all three{examples.approved && examples.by && examples.at ? <span className="block font-normal text-[13px]" style={{ color: C.muted }}>Recorded by {examples.by}, {when(examples.at)}</span> : null}</span>
+            </label>
+          </section>
         </div>
+
+        <div className="flex-1 min-w-0 h-[75vh] lg:h-auto lg:min-h-0"><Preview ref={preview} slug={slug} version={version} live={live} view={view} onView={setView} onPick={goTo} /></div>
       </div>
 
-      {error && (
-        <div className="rounded-2xl border p-4 mb-4 flex items-start gap-2.5" style={{ borderColor: "#f0d9c0", background: "#fdf6ec" }}>
-          <TriangleAlert size={16} style={{ color: WARN }} className="shrink-0 mt-0.5" />
-          <p className="text-sm" style={{ color: "#7c4a07" }}>{error}</p>
+      {launching && <LaunchPanel<State> school={school} live={live} examples={examples.approved} onClose={() => setLaunching(false)} onDone={(v) => { setState(v); setVersion((n) => n + 1); }} />}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+/** One line of the checklist: the field, and what we make of what is in it. */
+function Line({ item, children, save, bare }: { item: Item; children: React.ReactNode; save: (p: Patch) => void; bare?: boolean }) {
+  const empty = item.level === "missing";
+  return (
+    <div data-field={item.id}>
+      {!bare && <div className="flex items-baseline justify-between gap-3 mb-1.5">
+        <label htmlFor={`f-${item.id}`} className="text-[13px] font-semibold" style={{ color: C.ink }}>{item.label}</label>
+        {empty ? <span className="text-xs font-semibold shrink-0" style={{ color: C.amber }}>{item.needed === "emails" ? "Needed for the emails" : item.owner === "school" ? "Ask the school" : "Needed"}</span>
+          : item.level === "ok" && item.shown ? <Check size={14} aria-label="Filled in" style={{ color: C.green }} /> : item.needed === "optional" ? <span className="text-xs" style={{ color: C.faint }}>Optional</span> : null}
+      </div>}
+      {children}
+      {item.say && <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-[13px]" style={item.level === "error" ? { background: C.redBg, color: C.red } : { background: C.amberBg, color: C.amber }}>
+        <span className="flex-1 min-w-[150px]">{empty ? <>Suggested: “{item.say}”</> : item.say}</span>
+        {item.fix && <button type="button" onClick={() => save(item.fix!.patch)} className="font-semibold underline underline-offset-2">{item.fix.label}</button>}
+      </div>}
+    </div>
+  );
+}
+
+/** Types freely, saves when you pause or leave. Follows the record if someone else changes it. */
+function Text({ id, value, onSave, type = "text", placeholder, area, onFocus }: { id: string; value: string; onSave: (v: string) => void; type?: string; placeholder?: string; area?: boolean; onFocus?: () => void }) {
+  const [draft, setDraft] = useState(value);
+  const typing = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => { if (!typing.current) setDraft(value); }, [value]);
+  const commit = (v: string) => { clearTimeout(timer.current); if (v.trim() !== value.trim()) onSave(v.trim()); };
+  const props = {
+    id: `f-${id}`, value: draft, placeholder,
+    onFocus: () => { typing.current = true; onFocus?.(); },
+    onBlur: () => { typing.current = false; commit(draft); },
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const v = e.target.value;
+      setDraft(v); clearTimeout(timer.current);
+      timer.current = setTimeout(() => commit(v), 900);
+    },
+  };
+  return area ? <textarea {...props} rows={3} className={`${inputClass} py-2`} style={{ borderColor: "#cfcabd" }} /> : <Input {...props} type={type} />;
+}
+
+function Fields({ sec, school: s, save, point, pull, signedUp }: { sec: Section; school: School; save: (p: Patch) => void; point: (id: string) => void; pull: Pull | null; signedUp: State["sessions"] }) {
+  const by = Object.fromEntries(sec.items.map((i) => [i.id, i])) as Record<string, Item>;
+  const orNull = (v: string) => v || null;
+  const num = (v: string, fallback: number) => { const n = Number(v.replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : fallback; };
+  const c = s.course;
+  const line = (id: string, value: string | null, patch: (v: string) => Patch, extra: { type?: string; placeholder?: string; area?: boolean } = {}) => (
+    <Line key={id} item={by[id]} save={save}><Text id={id} value={value ?? ""} onSave={(v) => save(patch(v))} onFocus={() => point(id)} {...extra} /></Line>
+  );
+
+  switch (sec.id) {
+    case "school": return <>
+      {line("name", s.name, (v) => (v ? { name: v } : {}))}
+      {line("shortName", s.shortName, (v) => (v ? { shortName: v } : {}))}
+      {line("collegeName", s.collegeName, (v) => ({ collegeName: orNull(v) }), { placeholder: "Pompea College of Business" })}
+      <BrandChoice pull={pull} palette={s.brand.palette ?? pull?.colors.brand.map((x) => x.hex) ?? []} value={s} onChange={save} />
+      {["logo", "color", "photo"].map((id) => by[id].say || by[id].level === "missing" ? <Line key={id} item={{ ...by[id], id: `${id}-note`, say: by[id].say ?? `${by[id].label}: choose one above.` }} save={save} bare>{null}</Line> : null)}
+    </>;
+    case "course": return <>
+      {line("courseNumber", c.courseNumber, (v) => ({ course: { courseNumber: orNull(v) } }), { placeholder: "BUSA 3390" })}
+      {line("termLabel", c.termLabel, (v) => ({ course: { termLabel: v } }))}
+      <Line item={by.termDates} save={save}><div className="grid grid-cols-2 gap-2">
+        <Input id="f-termDates" type="date" aria-label="First day" value={c.startsOn ?? ""} onFocus={() => point("termDates")} onChange={(e) => save({ course: { startsOn: orNull(e.target.value) } })} />
+        <Input type="date" aria-label="Last day" value={c.endsOn ?? ""} min={c.startsOn ?? undefined} onFocus={() => point("termDates")} onChange={(e) => save({ course: { endsOn: orNull(e.target.value) } })} />
+      </div></Line>
+      {line("meetingPattern", c.meetingPattern, (v) => ({ course: { meetingPattern: orNull(v) } }), { placeholder: "Tuesdays, 6:30 to 8 PM ET" })}
+      {line("facultyOfRecord", c.facultyOfRecord, (v) => ({ course: { facultyOfRecord: orNull(v) } }), { placeholder: "Dr. Jane Smith" })}
+      <Line item={by.credits} save={save}><div className="flex items-center gap-2 text-sm" style={{ color: C.muted }}>
+        <span className="w-16"><Text id="credits" value={String(c.weeks)} onFocus={() => point("credits")} onSave={(v) => save({ course: { weeks: num(v, c.weeks) } })} /></span> weeks
+        <span className="w-16 ml-3"><Text id="credits-n" value={String(c.credits)} onFocus={() => point("credits")} onSave={(v) => save({ course: { credits: num(v, c.credits) } })} /></span> credits
+      </div></Line>
+      {line("audience", c.audience, (v) => (v ? { course: { audience: v } } : {}))}
+      <Line item={by.price} save={save}><div className="flex items-center gap-2 text-sm" style={{ color: C.muted }}>
+        $<span className="w-24"><Text id="price" value={String(s.pricing.net)} onFocus={() => point("price")} onSave={(v) => save({ pricing: { net: num(v, s.pricing.net) } })} /></span> after a
+        $<span className="w-20"><Text id="price-s" value={String(s.pricing.scholarship)} onFocus={() => point("price")} onSave={(v) => save({ pricing: { scholarship: num(v, s.pricing.scholarship) } })} /></span> scholarship
+      </div></Line>
+    </>;
+    case "register": return <>
+      <Line item={by.registrationOpensOn} save={save}><Input id="f-registrationOpensOn" type="date" value={c.registrationOpensOn ?? ""} onFocus={() => point("registrationOpensOn")} onChange={(e) => save({ course: { registrationOpensOn: orNull(e.target.value) } })} /></Line>
+      {line("registrationUrl", c.registrationUrl, (v) => ({ course: { registrationUrl: orNull(v) } }), { type: "url", placeholder: "https://" })}
+    </>;
+    case "sessions": return <>
+      <Line item={by.sessions} save={save}><Sessions list={s.sessions} onSave={(sessions) => save({ sessions })} onFocus={() => point("sessions")} /></Line>
+      {line("meetingUrl", s.meetingUrl, (v) => ({ meetingUrl: orNull(v) }), { type: "url", placeholder: "https://us02web.zoom.us/j/…" })}
+      <p className="text-[13px]" style={{ color: C.muted }}>Only people who sign up get the Zoom link. They are reminded 7 days and 24 hours before.</p>
+      {signedUp.length > 0 && <p className="text-[13px] font-semibold" style={{ color: C.green }}>{signedUp.reduce((n, e) => n + e.signedUp, 0)} signed up so far. <Link href="/events" className="underline underline-offset-2">See who</Link></p>}
+    </>;
+    default: return <>
+      {line("contactName", s.contact.name, (v) => ({ contact: { name: orNull(v) } }))}
+      {line("contactEmail", s.contact.email, (v) => ({ contact: { email: orNull(v) } }), { type: "email" })}
+      {line("jobAnswer", s.jobAnswer, (v) => ({ jobAnswer: orNull(v) }), { area: true })}
+      {line("address", s.address, (v) => ({ address: orNull(v) }), { placeholder: "300 Boston Post Road, West Haven, CT 06516" })}
+    </>;
+  }
+}
+
+function Sessions({ list, onSave, onFocus }: { list: PlannedSession[]; onSave: (v: PlannedSession[]) => void; onFocus: () => void }) {
+  const [at, setAt] = useState("");
+  const add = () => { if (!at) return; onSave([...list.filter((x) => x.at !== at), { at, minutes: COURSE_DEFAULTS.sessionMinutes }]); setAt(""); };
+  return (
+    <div className="space-y-2">
+      {list.map((x, i) => (
+        <div key={x.at} className="flex items-center gap-2">
+          <Input type="datetime-local" aria-label={`Session ${i + 1}`} defaultValue={x.at} onFocus={onFocus} onBlur={(e) => { const v = e.target.value; if (v && v !== x.at) onSave(list.map((y) => (y === x ? { ...y, at: v } : y))); }} />
+          <button type="button" aria-label={`Remove session ${i + 1}`} onClick={() => onSave(list.filter((y) => y !== x))} className="w-10 h-10 grid place-items-center rounded-lg shrink-0" style={{ color: C.faint }}><Trash2 size={16} /></button>
         </div>
-      )}
-
-      {/* Co-branded emails. A transfer, not a sync: see the partner route for why. */}
-      <div className="rounded-2xl border p-5 mb-4" style={{ borderColor: LINE, background: "#fff" }}>
-        <div className="flex items-center gap-2 mb-1">
-          <Mail size={15} style={{ color: GREEN }} />
-          <p className="text-sm font-semibold" style={{ color: INK }}>Co-branded emails</p>
-        </div>
-        <p className="text-xs mb-4" style={{ color: MUTED }}>
-          The brand kit keeps its partners in your browser, so nothing here can write to it directly.
-          These are the three things its &ldquo;Add partner&rdquo; form asks for, taken from this record so
-          you are not pulling the same brand twice.
-        </p>
-
-        <div className="space-y-2">
-          {([
-            ["Name", draft.name],
-            ["Colour", draft.color ?? "not picked yet"],
-            ["Logo already shows the name", draft.logoHasName ? "Yes" : "No"],
-          ] as const).map(([k, v]) => (
-            <div key={k} className="flex items-center gap-3 p-3 rounded-xl" style={{ background: SURFACE }}>
-              <span className="text-xs font-semibold w-48 shrink-0" style={{ color: MUTED }}>{k}</span>
-              <span className="text-sm flex-1 truncate" style={{ color: INK }}>{v}</span>
-              <button type="button" onClick={() => copy(k, String(v))}
-                className="inline-flex items-center gap-1 text-xs font-semibold shrink-0"
-                style={{ color: copied === k ? GREEN : FAINT }}>
-                {copied === k ? <Check size={12} /> : <Copy size={12} />}
-                {copied === k ? "Copied" : "Copy"}
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <button type="button" onClick={downloadLogo} disabled={!draft.logo}
-          className="w-full py-2.5 rounded-xl text-sm font-semibold border mt-3 disabled:opacity-50 hover:bg-slate-50"
-          style={{ borderColor: LINE, color: INK }}>
-          {draft.logo ? "Download the logo to upload there" : "Pick a logo first"}
-        </button>
-      </div>
-
-      {/* Read the values back, then look at the page, then publish. In that
-          order on purpose: the checklist catches what is wrong, the preview
-          catches what looks wrong, and neither is any use after the fact. */}
-      {draft && <SchoolChecklist school={draft as School} />}
-
-      <SchoolPreview slug={slug} version={previewVersion} />
-
-      {/* Publishing, refused while a fact is missing */}
-      <div className="rounded-2xl border p-5" style={{ borderColor: LINE, background: ready ? TINT : SURFACE }}>
-        <div className="flex items-center gap-2 mb-1">
-          <Globe size={15} style={{ color: ready ? GREEN : FAINT }} />
-          <p className="text-sm font-semibold" style={{ color: INK }}>
-            {data.publishedAt ? "Published" : ready ? "Ready to publish" : `Waiting on ${data.missing.length} facts`}
-          </p>
-        </div>
-        <p className="text-xs mb-4" style={{ color: MUTED }}>
-          {data.publishedAt
-            ? <>Live at <code>/{data.slug}</code>. Still out of search on purpose, so the school decides when it is announced.</>
-            : <>Nobody can reach <code>/{data.slug}</code> yet. It returns a 404 until you publish, so an unfinished page cannot be found by guessing the address. The preview above is the way to see it meanwhile.</>}
-        </p>
-        <button onClick={() => void save(!data.publishedAt)} disabled={saving || (!ready && !data.publishedAt)}
-          className="px-5 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50"
-          style={data.publishedAt
-            ? { border: `1px solid ${LINE}`, color: INK, background: "#fff" }
-            : { background: GREEN, color: "#fff" }}>
-          {data.publishedAt ? "Unpublish" : "Publish"}
-        </button>
-      </div>
+      ))}
+      <div className="flex gap-2"><Input id="f-sessions" type="datetime-local" aria-label="New session, Eastern time" value={at} onFocus={onFocus} onChange={(e) => setAt(e.target.value)} /><Btn onClick={add} disabled={!at} className="shrink-0"><Plus size={14} /> Add</Btn></div>
     </div>
   );
 }

@@ -1,95 +1,44 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { admin, fail, lmsBase, load } from "@/lib/school-server";
 import { previewToken } from "@/lib/school-preview";
+import { renderEmail } from "@/lib/partner-email";
+import { PUBLIC_SITE } from "@/lib/school";
 
 /**
- * GET /api/crm/schools/<slug>/preview  →  the partner page's HTML
+ * GET ?view=page | signup | invite | letter    the DRAFT, exactly as it will look
  *
- * The school page lives in the LMS, on another domain, and the LMS sends
- * `frame-ancestors 'self'`, so the CRM cannot put it in an iframe. That header
- * is a clickjacking guard someone put there on purpose and it is not worth
- * punching a hole in for a preview panel.
- *
- * So the CRM fetches the page itself and hands the HTML back for the browser
- * to render in a sandboxed frame. Three things fall out of that, all of them
- * better than framing would have been:
- *
- *   1. The preview token is minted and spent HERE, on the server. It never
- *      reaches the browser, is never in a URL bar, and cannot be copied out of
- *      devtools and pasted to someone.
- *   2. Nothing about the LMS's security headers changes.
- *   3. What you see is the real page from the real record, byte for byte, not
- *      a second copy of the layout living in the CRM that would drift from it
- *      the first time either side was edited.
- *
- * A <base> element is injected so the page's own relative URLs (its logo, its
- * fonts) still resolve against the LMS rather than against the CRM.
- *
- * Node runtime: minting the token uses node:crypto.
+ * The page is the real page, fetched from the LMS with a signed token that
+ * never reaches the browser, so there is no second copy of the layout to
+ * drift. Scripts are stripped and the response is sandboxed: this HTML is
+ * served from the CRM's own domain and must not be able to act as the CRM.
  */
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 20;
+export const maxDuration = 30;
 
-const SLUG_OK = /^[a-z0-9][a-z0-9-]{1,39}$/;
-
-function lmsBase(): string {
-  const raw = process.env.LMS_URL || "https://lms.vantagecareer.co";
-  return raw.replace(/\/+$/, "");
-}
+const send = (html: string) => new NextResponse(html, {
+  headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "sandbox allow-same-origin; script-src 'none'" },
+});
 
 export async function GET(req: NextRequest, { params }: { params: { slug: string } }) {
-  const session = await getServerSession(authOptions);
-  const role = (session?.user as { crmRole?: string } | undefined)?.crmRole;
-  if (!session || role !== "ADMIN") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const slug = params.slug;
-  if (!SLUG_OK.test(slug)) {
-    return NextResponse.json({ error: "Bad slug" }, { status: 400 });
-  }
-
+  if (!(await admin())) return fail(401, "Unauthorized");
+  const found = await load(params.slug);
+  if (!found) return fail(404, "No such school.");
+  const which = req.nextUrl.searchParams.get("view") ?? "page";
   const base = lmsBase();
-  const url = `${base}/${slug}?preview=${previewToken(slug)}`;
 
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      cache: "no-store",
-      redirect: "follow",
-      headers: { "user-agent": "vantage-crm-school-preview" },
-      signal: AbortSignal.timeout(15_000),
-    });
-  } catch (err) {
-    const why = err instanceof Error && err.name === "TimeoutError"
-      ? "The LMS did not answer in time."
-      : "Could not reach the LMS.";
-    return NextResponse.json({ error: why }, { status: 502 });
+  if (which === "invite" || which === "letter") {
+    const { html } = renderEmail(which, found.school, found.school.logo);
+    return send(html.replaceAll(`${PUBLIC_SITE}/partner/email/`, `${base}/partner/email/`));
   }
 
-  if (res.status === 404) {
-    // The gate did its job but we hold a valid token, so the record itself is
-    // missing rather than merely unpublished. Worth saying plainly: it means
-    // the CRM and the LMS disagree about what exists.
-    return NextResponse.json(
-      { error: "The LMS has no record at this slug. The profile may not have saved." },
-      { status: 404 },
-    );
-  }
-  if (!res.ok) {
-    return NextResponse.json({ error: `The LMS answered ${res.status}.` }, { status: 502 });
-  }
-
-  const html = await res.text();
-  const withBase = html.replace(/<head(\s[^>]*)?>/i, (m) => `${m}<base href="${base}/">`);
-
-  return new NextResponse(withBase, {
-    status: 200,
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-store",
-    },
-  });
+  const res = await fetch(`${base}/${params.slug}?preview=${previewToken(params.slug)}${which === "signup" ? "&view=signup" : ""}`, {
+    cache: "no-store", signal: AbortSignal.timeout(20_000),
+  }).catch(() => null);
+  if (!res) return fail(502, "The preview is taking too long. Try again.");
+  if (!res.ok) return fail(502, `The preview did not load (${res.status}). Your work is saved.`);
+  const html = (await res.text())
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<link[^>]+(?:as="script"|rel="manifest")[^>]*>/gi, "")
+    .replace(/<head(\s[^>]*)?>/i, (m) => `${m}<base href="${base}/">`);
+  return send(html);
 }
