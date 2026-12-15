@@ -295,6 +295,10 @@ const SECTIONS: Section[] = [
         body:  "Press 'Set up the class' under the checklist. It makes the class in Cohorts with the right school, term and start date, and emails nobody. Then lay out the calendar, add the instructor and paste the roster there.",
       },
       {
+        title: "Do students see their school's branding in the LMS?",
+        body:  "They can. Setting up the class gets the branding ready but leaves it off. Press 'Check the branding', which opens Class Branding in the LMS. See it as a student, then switch it on once Dan approves.\n\nIt only ever applies to that one university class. Fellowships, private clients and other schools always keep their own look, and the LMS page lists exactly what every class sees.",
+      },
+      {
         title: "What happens when a school comes back?",
         body:  "Open their course and use 'Are they coming back?'. It keeps the address, branding and price, and clears the dates, course number and sessions. The live page stays on the current term until you publish the new one.",
       },

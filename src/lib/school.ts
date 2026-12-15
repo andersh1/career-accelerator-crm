@@ -354,3 +354,71 @@ export function slugify(name: string): string {
 /** "University of New Haven" gives "New Haven"; "Wake Forest University" gives "Wake Forest". */
 export const shorten = (name: string): string =>
   name.replace(/^(the\s+)?(university|college) (of|at)\s+/i, "").replace(/\s+(university|college)$/i, "").trim() || name;
+
+/* ------------------------------------------------------------------ */
+/* The school's look inside the LMS                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * What ONE class's students see. A copy, taken when someone switches it on, and
+ * keyed to that class: editing the school's page later, or starting its next
+ * term, changes nothing for students already in a class.
+ *
+ * Stored in AppSetting under classLookKey(cohortId). It carries its own
+ * cohortId as well, and parseClassLook refuses a record whose id is not the
+ * class being asked about, so a mis-keyed row shows Vantage, never a stranger's
+ * colors.
+ */
+export interface ClassLook {
+  cohortId: string;
+  on: boolean;
+  slug: string;
+  name: string;
+  logo: string | null;
+  color: string;
+  accent: string | null;
+  by: string;
+  at: string;
+}
+
+export const classLookKey = (cohortId: string) => `class_look:${cohortId}`;
+
+export function parseClassLook(value: string | null | undefined, cohortId: string): ClassLook | null {
+  let raw: Record<string, unknown>;
+  try { raw = obj(JSON.parse(value ?? "null")); } catch { return null; }
+  const color = text(raw.color), accent = text(raw.accent), logo = text(raw.logo), name = text(raw.name);
+  if (raw.cohortId !== cohortId || !name || !color || !HEX.test(color)) return null;
+  return {
+    cohortId, on: raw.on === true, slug: text(raw.slug) ?? "", name, color,
+    accent: accent && HEX.test(accent) ? accent : null,
+    logo: logo && /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(logo) ? logo : null,
+    by: text(raw.by) ?? "", at: text(raw.at) ?? "",
+  };
+}
+
+export const lookOf = (s: SchoolFacts, cohortId: string, on: boolean, by: string): ClassLook => ({
+  cohortId, on, slug: s.slug, name: s.shortName, logo: s.logo, color: s.color ?? VANTAGE_GREEN, accent: s.accent, by, at: new Date().toISOString(),
+});
+
+const channels = (h: string) => rgb(h).join(" ");
+
+/**
+ * The eleven steps the LMS is drawn in, from one school color. Step 600 carries
+ * white text everywhere in the app, so it is the color already darkened to pass
+ * WCAG AA. Every value comes out of a checked hex, so nothing a person typed
+ * can reach the stylesheet.
+ */
+export function lookVars(look: Pick<ClassLook, "color" | "accent">): Record<string, string> {
+  const base = paletteOf({ color: look.color, accent: look.accent } as SchoolFacts).brand;
+  const w = (t: number) => channels(mix(base, "#ffffff", t)), k = (t: number) => channels(mix(base, "#000000", t));
+  const deep = mix(base, "#000000", 0.42);
+  // Highlights on the dark menu: their accent if it reads there, else white.
+  const glow = look.accent && contrast(look.accent, base) >= 3 && contrast(look.accent, deep) >= 3 ? look.accent : "#ffffff";
+  return {
+    "--vc-50": w(0.93), "--vc-100": w(0.84), "--vc-200": w(0.7), "--vc-300": w(0.52), "--vc-400": w(0.34), "--vc-500": w(0.14),
+    "--vc-600": channels(base), "--vc-700": k(0.2), "--vc-800": channels(deep), "--vc-900": k(0.6), "--vc-950": k(0.78),
+    "--vc-glow": channels(base), "--vc-mint": channels(glow),
+    "--vc-tint": mix(base, "#ffffff", 0.95), "--vc-line": mix(base, "#ffffff", 0.82), "--vc-deep": mix(base, "#000000", 0.2), "--vc-lift": mix(base, "#ffffff", 0.14),
+    "--vc-side": channels(glow), "--vc-cta": channels(glow), "--vc-cta-ink": channels(contrast("#ffffff", glow) >= 4.5 ? "#ffffff" : deep),
+  };
+}

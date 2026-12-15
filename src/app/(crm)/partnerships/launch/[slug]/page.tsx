@@ -29,7 +29,7 @@ interface State {
   examples: { approved: boolean; by?: string; at?: string };
   org: { id: string; name: string } | null;
   contacts: Person[];
-  klass: { id: string; name: string; students: number; meetings: number; open: boolean } | null;
+  klass: { id: string; name: string; students: number; meetings: number; open: boolean; branded: boolean } | null;
   proof?: Proof;
 }
 
@@ -40,6 +40,8 @@ const HOME: Record<string, string> = {
   registrationOpensOn: "register", registrationUrl: "register", sessions: "sessions", meetingUrl: "sessions",
   contactName: "people", contactEmail: "people", jobAnswer: "people", address: "people", examples: "examples",
 };
+
+const LMS = (process.env.NEXT_PUBLIC_LMS_BASE_URL ?? "https://lms.vantagecareer.co").replace(/\/$/, "");
 
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
@@ -206,8 +208,12 @@ export default function SchoolStudio() {
             {state.klass ? <>
               <p className="text-[13px] mt-1 mb-3" style={{ color: C.muted }}>
                 {state.klass.name}. {state.klass.meetings ? `${state.klass.meetings} class meetings on the calendar` : "No calendar yet"}, {state.klass.students} {state.klass.students === 1 ? "student" : "students"}{state.klass.open ? ", open to students." : ", not open to students yet."}
+                {state.klass.branded ? ` Students see ${school.shortName}'s branding in the LMS.` : ` Students see Vantage in the LMS until you check ${school.shortName}'s branding and switch it on.`}
               </p>
+              <span className="flex flex-wrap gap-2">
               <Link href={`/cohorts?open=${state.klass.id}`} className="inline-flex items-center gap-2 rounded-xl border px-4 min-h-[40px] text-sm font-semibold" style={{ borderColor: C.line, color: C.ink }}>{state.klass.meetings ? "Open the class" : "Lay out the calendar"} <ExternalLink size={13} /></Link>
+                <a href={`${LMS}/admin/branding`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border px-4 min-h-[40px] text-sm font-semibold" style={{ borderColor: C.line, color: C.ink }}>Check the branding <ExternalLink size={13} /></a>
+              </span>
             </> : <>
               <p className="text-[13px] mt-1 mb-3" style={{ color: C.muted }}>Makes the class in Cohorts with this school, term and start date. It emails nobody. You add the calendar there, and the roster when the registrar sends it.</p>
               <Btn onClick={() => void act("class")} disabled={!school.course.startsOn} title={school.course.startsOn ? undefined : "Add the first day of class first"}>Set up the class</Btn>

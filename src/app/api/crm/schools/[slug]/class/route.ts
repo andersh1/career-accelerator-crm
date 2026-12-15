@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { admin, fail, load, view } from "@/lib/school-server";
-import type { School } from "@/lib/school";
+import { classLookKey, lookOf, type School } from "@/lib/school";
 
 /**
  * POST   set up the class this course is taught in
@@ -14,7 +14,8 @@ import type { School } from "@/lib/school";
 export const dynamic = "force-dynamic";
 
 export async function POST(_req: NextRequest, { params }: { params: { slug: string } }) {
-  if (!(await admin())) return fail(401, "Unauthorized");
+  const who = await admin();
+  if (!who) return fail(401, "Unauthorized");
   const found = await load(params.slug);
   if (!found) return fail(404, "No such course.");
   const { school } = found;
@@ -28,6 +29,12 @@ export async function POST(_req: NextRequest, { params }: { params: { slug: stri
     const klass =
       (await tx.cohort.findFirst({ where: { name: { equals: name, mode: "insensitive" }, track: "UNIVERSITY" }, select: { id: true } })) ??
       (await tx.cohort.create({ data: { name, track: "UNIVERSITY", isActive: true, startDate: new Date(`${school.course.startsOn}T12:00:00.000Z`) }, select: { id: true } }));
+    // Their branding for the LMS, ready but OFF. It is looked at and switched on
+    // in the LMS, under Class Branding. An existing choice is left alone.
+    const key = classLookKey(klass.id);
+    if (school.color && !(await tx.appSetting.findUnique({ where: { key } }))) {
+      await tx.appSetting.create({ data: { key, value: JSON.stringify(lookOf(school, klass.id, false, who.name)) } });
+    }
     const next: School = { ...school, classId: klass.id };
     await tx.schoolProfile.update({ where: { slug: params.slug }, data: { profile: next as object } });
   });

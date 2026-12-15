@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { parseSchool, type School } from "@/lib/school";
+import { classLookKey, parseClassLook, parseSchool, type School } from "@/lib/school";
 import { normalizeOrgName } from "@/lib/organizations";
 
 /** Shared by every /api/crm/schools route. Admin only: this is public-facing copy under a university's name. */
@@ -54,7 +54,8 @@ export async function accountFor(name: string): Promise<{ id: string; name: stri
 export async function view(slug: string) {
   const found = await load(slug);
   if (!found) return null;
-  const [sessions, examples, org, klass] = await Promise.all([
+  const classId = found.school.classId;
+  const [sessions, examples, org, klass, look] = await Promise.all([
     prisma.event.findMany({
       where: { organizationId: found.row.organizationId, slug: { startsWith: sessionPrefix(slug) }, active: true },
       orderBy: { startsAt: "asc" }, select: { id: true, slug: true, startsAt: true, _count: { select: { registrations: true } } },
@@ -67,6 +68,7 @@ export async function view(slug: string) {
     found.school.classId
       ? prisma.cohort.findUnique({ where: { id: found.school.classId }, select: { id: true, name: true, publishedAt: true, _count: { select: { users: { where: { withdrawnAt: null } }, sessions: true } } } })
       : null,
+    classId ? prisma.appSetting.findUnique({ where: { key: classLookKey(classId) } }) : null,
   ]);
   return {
     school: found.school as School,
@@ -75,6 +77,6 @@ export async function view(slug: string) {
     examples,
     org: org && { id: org.id, name: org.name },
     contacts: (org?.contacts ?? []).map((c) => ({ name: `${c.firstName} ${c.lastName}`.trim(), email: c.email, title: c.jobTitle })),
-    klass: klass && { id: klass.id, name: klass.name, students: klass._count.users, meetings: klass._count.sessions, open: Boolean(klass.publishedAt) },
+    klass: klass && { id: klass.id, name: klass.name, students: klass._count.users, meetings: klass._count.sessions, open: Boolean(klass.publishedAt), branded: parseClassLook(look?.value, klass.id)?.on ?? false },
   };
 }
