@@ -27,6 +27,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
         select: { id: true, title: true, slug: true, startsAt: true, location: true },
         orderBy: { startsAt: "desc" },
       },
+      schoolProfile: { select: { slug: true, publishedAt: true } },
       promoCodes: { select: { id: true, code: true, discountPct: true, usedCount: true, active: true } },
     },
   });

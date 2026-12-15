@@ -6,7 +6,7 @@ import {
   LayoutDashboard, Kanban, GraduationCap, BookOpen,
   UserRound, MessageSquare, Calendar, Mail, CheckSquare,
   Zap, BarChart2, LifeBuoy, ExternalLink, Users,
-  TrendingUp, Share2, Tag, Bug, Sparkles, Landmark } from "lucide-react";
+  TrendingUp, Share2, Tag, Bug, Sparkles, Rocket } from "lucide-react";
 
 interface Article {
   title: string;
@@ -255,20 +255,24 @@ const SECTIONS: Section[] = [
     ],
   },
   {
-    label: "Partnerships — Schools",
-    icon: <Landmark size={14} />,
+    label: "Partnerships — Course Launch",
+    icon: <Rocket size={14} />,
     articles: [
       {
-        title: "What is Schools for?",
-        body:  "One record per university partner. It builds their landing page, their info session sign-up and two emails, all in the school's own branding. Adding a school is filling in a checklist, not building a page.",
+        title: "What is Course Launch for?",
+        body:  "It takes a school from signed to students in class. One record builds their page, the info session sign-up, two emails and the class itself, all in their own branding.\n\nThe Partnerships menu runs in order: Organizations is who they are, Contacts is who we know, Deals is what we agreed, and Course Launch is everything after that.",
       },
       {
-        title: "How do I add a school?",
-        body:  "Partnerships, Schools, Add a school. Paste their website address. We read their name, logo and colors from it, you check them, and press Build the draft. The main photo is always one of ours.\n\nA draft is private. Nobody outside the CRM can see it.",
+        title: "How do I start one?",
+        body:  "Partnerships, Course Launch, Launch a course. Pick the school from the ones already in Organizations. We fill in their website from their contacts' email addresses when we can, then read their name, logo and colors from it. Check it and press Build the draft.\n\nYou can also start from the school's Organization page or from the deal. A draft is private. Nobody outside the CRM can see it.",
       },
       {
         title: "How does the checklist work?",
         body:  "Facts are on the left, the real result is on the right, and everything saves by itself. Yellow brackets on the page are facts still missing. Click anything on the page to jump to its field.\n\nWhen a section is complete, read it and tick it. The tick belongs to exactly what you read: if anyone changes something in that section, the tick comes off and it needs reading again.",
+      },
+      {
+        title: "What does it catch by itself?",
+        body:  "A name that does not match the school's own website, a missing capital, dates that do not add up, a missing time zone, a link or email that is not the school's, and a brand color that is hard to read. It also suggests an accent color from their site. Most come with a one-click fix.",
       },
       {
         title: "Who do I ask for the missing facts?",
@@ -279,12 +283,20 @@ const SECTIONS: Section[] = [
         body:  "It puts the page live at vantagecareer.co/ plus their address, opens sign-up for the info sessions, and unlocks the two emails for copying. It sends nothing to anyone.\n\nIt stays locked until every fact is in, every section is ticked and you confirm Dan has approved it. Afterwards it opens the live page itself and tells you what it found.",
       },
       {
-        title: "What if I edit a school that is already live?",
+        title: "What if I edit a course that is already live?",
         body:  "Nothing changes in public until you press Publish changes, which lists exactly what is different. You cannot drop an info session that people have signed up for without writing to them first.",
       },
       {
         title: "How do I use the emails?",
-        body:  "Open the Course invite or Personal note tab. 'Send me a test' mails it to you only. Once the page is live, 'Copy the email' gives you the code to paste into whatever the school sends with. Their buttons carry tracking, so sign-ups from the email show their source on the lead.",
+        body:  "Open the Course invite or Personal note tab. 'Send me a test' mails it to you only. Once the page is live, 'Copy the email' gives you the code to paste into whatever the school sends with. Sign-ups from the email show their source on the lead.",
+      },
+      {
+        title: "How do I set up the class?",
+        body:  "Press 'Set up the class' under the checklist. It makes the class in Cohorts with the right school, term and start date, and emails nobody. Then lay out the calendar, add the instructor and paste the roster there.",
+      },
+      {
+        title: "What happens when a school comes back?",
+        body:  "Open their course and use 'Are they coming back?'. It keeps the address, branding and price, and clears the dates, course number and sessions. The live page stays on the current term until you publish the new one.",
       },
       {
         title: "Why is the student examples section hidden?",

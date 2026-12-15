@@ -14,17 +14,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Check, ChevronDown, ClipboardCopy, ExternalLink, Loader2, Plus, Rocket, Trash2 } from "lucide-react";
-import { COURSE_DEFAULTS, parseSchool, publicUrl, type PlannedSession, type School } from "@/lib/school";
+import { termsAfter, COURSE_DEFAULTS, parseSchool, publicUrl, type PlannedSession, type School } from "@/lib/school";
 import { askMessage, canTick, changes, checklist, standing, type Item, type Patch, type Section } from "@/lib/school-checklist";
-import BrandChoice, { type Pull } from "@/components/crm/schools/BrandChoice";
-import Preview, { type PreviewHandle, type View } from "@/components/crm/schools/Preview";
-import LaunchPanel, { type Proof } from "@/components/crm/schools/LaunchPanel";
-import { api, Btn, C, Input, inputClass, Note, post } from "@/components/crm/schools/ui";
+import BrandChoice, { type Pull } from "@/components/crm/launch/BrandChoice";
+import Preview, { type PreviewHandle, type View } from "@/components/crm/launch/Preview";
+import LaunchPanel, { type Proof } from "@/components/crm/launch/LaunchPanel";
+import { api, Btn, C, Input, inputClass, Note, post } from "@/components/crm/launch/ui";
+
+interface Person { name: string; email: string; title: string | null }
 
 interface State {
   school: School; publishedAt: string | null;
   sessions: { slug: string; startsAt: string; signedUp: number }[];
   examples: { approved: boolean; by?: string; at?: string };
+  org: { id: string; name: string } | null;
+  contacts: Person[];
+  klass: { id: string; name: string; students: number; meetings: number; open: boolean } | null;
   proof?: Proof;
 }
 
@@ -98,7 +103,7 @@ export default function SchoolStudio() {
 
   if (!state) return (
     <div className="max-w-xl mx-auto px-6 py-16 text-center">
-      {error ? <><Note tone="red">{error}</Note><Link href="/schools" className="inline-block mt-4 text-sm font-semibold" style={{ color: C.green }}>Back to Schools</Link></>
+      {error ? <><Note tone="red">{error}</Note><Link href="/partnerships/launch" className="inline-block mt-4 text-sm font-semibold" style={{ color: C.green }}>Back to Course Launch</Link></>
         : <p className="inline-flex items-center gap-2 text-sm" style={{ color: C.faint }}><Loader2 size={16} className="animate-spin" /> Loading</p>}
     </div>
   );
@@ -125,6 +130,12 @@ export default function SchoolStudio() {
     if (v && on) setOpen(checklist(v.school).find((x) => !x.checked)?.id ?? null);
   }
 
+  async function act(path: string, body?: object) {
+    setError("");
+    try { const v = await api<State>(`/api/crm/schools/${slug}/${path}`, post(body ?? {})); setState(v); setVersion((n) => n + 1); if (path === "next-term") setOpen("course"); }
+    catch (e) { setError((e as Error).message); }
+  }
+
   async function takeDown() {
     if (!window.confirm(`Take ${school.shortName}'s page down? Anyone with the link will see "not found". Info sessions stay open, because people may be signed up.`)) return;
     try { setState(await api<State>(`/api/crm/schools/${slug}/launch`, { method: "DELETE" })); } catch (e) { setError((e as Error).message); }
@@ -136,11 +147,12 @@ export default function SchoolStudio() {
   return (
     <div className="flex flex-col lg:h-full p-4 sm:p-5 gap-4">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <Link href="/schools" aria-label="Back to Schools" className="w-9 h-9 grid place-items-center rounded-lg border bg-white" style={{ borderColor: C.line, color: C.muted }}><ArrowLeft size={16} /></Link>
+        <Link href="/partnerships/launch" aria-label="Back to Course Launch" className="w-9 h-9 grid place-items-center rounded-lg border bg-white" style={{ borderColor: C.line, color: C.muted }}><ArrowLeft size={16} /></Link>
         <div className="min-w-0 mr-auto">
-          <h1 className="text-xl font-bold truncate" style={{ color: C.ink }}>{school.name}</h1>
+          <h1 className="text-xl font-bold truncate" style={{ color: C.ink }}>{school.name}, {school.course.termLabel}</h1>
           <p className="text-[13px]" style={{ color: C.muted }}>
             {live ? <a href={publicUrl(school.slug)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold" style={{ color: C.green }}>Live at vantagecareer.co/{school.slug} <ExternalLink size={12} /></a> : "Draft. Nobody outside the CRM can see it."}
+            {state.org && <Link href={`/partnerships/organizations/${state.org.id}`} className="ml-3 underline underline-offset-2">Contacts and deals</Link>}
             <span aria-live="polite" className="ml-3">{saving === "saving" ? "Saving" : saving === "saved" ? "All changes saved" : ""}</span>
           </p>
         </div>
@@ -177,7 +189,7 @@ export default function SchoolStudio() {
                 </button>
                 {isOpen && (
                   <div className="px-4 pb-4 space-y-4">
-                    <Fields sec={sec} school={school} save={save} point={point} pull={pull} signedUp={state.sessions} />
+                    <Fields sec={sec} school={school} save={save} point={point} pull={pull} signedUp={state.sessions} contacts={state.contacts} />
                     <div className="pt-3 border-t" style={{ borderColor: C.line }}>
                       {sec.checked
                         ? <Btn onClick={() => void tick(sec, false)}>Undo the tick</Btn>
@@ -188,6 +200,21 @@ export default function SchoolStudio() {
               </section>
             );
           })}
+
+          <section className="rounded-2xl border bg-white p-4" style={{ borderColor: C.line }}>
+            <p className="font-semibold" style={{ color: C.ink }}>The class</p>
+            {state.klass ? <>
+              <p className="text-[13px] mt-1 mb-3" style={{ color: C.muted }}>
+                {state.klass.name}. {state.klass.meetings ? `${state.klass.meetings} class meetings on the calendar` : "No calendar yet"}, {state.klass.students} {state.klass.students === 1 ? "student" : "students"}{state.klass.open ? ", open to students." : ", not open to students yet."}
+              </p>
+              <Link href={`/cohorts?open=${state.klass.id}`} className="inline-flex items-center gap-2 rounded-xl border px-4 min-h-[40px] text-sm font-semibold" style={{ borderColor: C.line, color: C.ink }}>{state.klass.meetings ? "Open the class" : "Lay out the calendar"} <ExternalLink size={13} /></Link>
+            </> : <>
+              <p className="text-[13px] mt-1 mb-3" style={{ color: C.muted }}>Makes the class in Cohorts with this school, term and start date. It emails nobody. You add the calendar there, and the roster when the registrar sends it.</p>
+              <Btn onClick={() => void act("class")} disabled={!school.course.startsOn} title={school.course.startsOn ? undefined : "Add the first day of class first"}>Set up the class</Btn>
+            </>}
+          </section>
+
+          {live && <NextTerm current={school.course.termLabel} onStart={(termLabel) => void act("next-term", { termLabel })} />}
 
           <section className="rounded-2xl border bg-white p-4" style={{ borderColor: C.line }} data-field="examples">
             <p className="font-semibold" style={{ color: C.ink }}>The three student examples</p>
@@ -209,6 +236,24 @@ export default function SchoolStudio() {
 }
 
 /* ------------------------------------------------------------------ */
+
+/** A school renews. Same page and brand, new dates, everything read again. */
+function NextTerm({ current, onStart }: { current: string; onStart: (t: string) => void }) {
+  const terms = termsAfter(current);
+  const [term, setTerm] = useState(terms[0] ?? "");
+  const [sure, setSure] = useState(false);
+  if (!terms.length) return null;
+  return (
+    <section className="rounded-2xl border bg-white p-4" style={{ borderColor: C.line }}>
+      <p className="font-semibold" style={{ color: C.ink }}>Are they coming back?</p>
+      <p className="text-[13px] mt-1 mb-3" style={{ color: C.muted }}>Keeps the branding, price and people, and clears the dates, course number and sessions. The live page stays on {current} until you publish the new term.</p>
+      <div className="flex gap-2">
+        <select aria-label="Next term" className={inputClass} style={{ borderColor: "#cfcabd" }} value={term} onChange={(e) => { setTerm(e.target.value); setSure(false); }}>{terms.map((t) => <option key={t}>{t}</option>)}</select>
+        <Btn className="shrink-0" kind={sure ? "main" : "plain"} onClick={() => (sure ? onStart(term) : setSure(true))}>{sure ? `Yes, start ${term}` : "Start this term"}</Btn>
+      </div>
+    </section>
+  );
+}
 
 /** One line of the checklist: the field, and what we make of what is in it. */
 function Line({ item, children, save, bare }: { item: Item; children: React.ReactNode; save: (p: Patch) => void; bare?: boolean }) {
@@ -249,7 +294,7 @@ function Text({ id, value, onSave, type = "text", placeholder, area, onFocus }: 
   return area ? <textarea {...props} rows={3} className={`${inputClass} py-2`} style={{ borderColor: "#cfcabd" }} /> : <Input {...props} type={type} />;
 }
 
-function Fields({ sec, school: s, save, point, pull, signedUp }: { sec: Section; school: School; save: (p: Patch) => void; point: (id: string) => void; pull: Pull | null; signedUp: State["sessions"] }) {
+function Fields({ sec, school: s, save, point, pull, signedUp, contacts }: { sec: Section; school: School; save: (p: Patch) => void; point: (id: string) => void; pull: Pull | null; signedUp: State["sessions"]; contacts: Person[] }) {
   const by = Object.fromEntries(sec.items.map((i) => [i.id, i])) as Record<string, Item>;
   const orNull = (v: string) => v || null;
   const num = (v: string, fallback: number) => { const n = Number(v.replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : fallback; };
@@ -296,6 +341,14 @@ function Fields({ sec, school: s, save, point, pull, signedUp }: { sec: Section;
       {signedUp.length > 0 && <p className="text-[13px] font-semibold" style={{ color: C.green }}>{signedUp.reduce((n, e) => n + e.signedUp, 0)} signed up so far. <Link href="/events" className="underline underline-offset-2">See who</Link></p>}
     </>;
     default: return <>
+      {contacts.length > 0 && !s.contact.email && (
+        <div>
+          <p className="text-[13px] mb-2" style={{ color: C.muted }}>People you know there. Pick who students should write to, or type someone else.</p>
+          <div className="flex flex-wrap gap-2">{contacts.slice(0, 8).map((p) => (
+            <button key={p.email} type="button" title={[p.title, p.email].filter(Boolean).join(", ")} onClick={() => save({ contact: { name: p.name, email: p.email } })}
+              className="rounded-lg border px-3 min-h-[36px] text-[13px] font-semibold hover:bg-[#f8f6f1]" style={{ borderColor: C.line, color: C.ink }}>{p.name}</button>))}</div>
+        </div>
+      )}
       {line("contactName", s.contact.name, (v) => ({ contact: { name: orNull(v) } }))}
       {line("contactEmail", s.contact.email, (v) => ({ contact: { email: orNull(v) } }), { type: "email" })}
       {line("jobAnswer", s.jobAnswer, (v) => ({ jobAnswer: orNull(v) }), { area: true })}

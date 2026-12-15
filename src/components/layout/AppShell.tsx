@@ -7,7 +7,7 @@ import {
   Kanban, TrendingUp, Settings, LogOut, Menu, X,
   CheckSquare, Search, Mail, LifeBuoy, LayoutDashboard, Zap,
   UserRound, UsersRound, GraduationCap, AlertCircle, BookOpen,
-  ExternalLink, Handshake, Trophy, Tag, Share2, Calendar, Sparkles, ChevronRight, ListChecks, Building2, Layers, Landmark } from "lucide-react";
+  ExternalLink, Handshake, Trophy, Tag, Share2, Calendar, Sparkles, ChevronRight, ListChecks, Building2, Layers, Rocket } from "lucide-react";
 import GlobalSearch from "@/components/crm/GlobalSearch";
 import NotificationBell from "@/components/crm/NotificationBell";
 import HelpBeacon from "@/components/crm/HelpBeacon";
@@ -34,18 +34,20 @@ const baseNav = [
   { href: "/team",              label: "Team",         icon: UsersRound,  adminOnly: true  },
   { href: "/automation",        label: "Automation",   icon: Zap,         adminOnly: true  },
   { href: "/partnerships/organizations", label: "Organizations", icon: Building2, adminOnly: false },
-  { href: "/partnerships/deals",    label: "Deals",    icon: Handshake,   adminOnly: false },
   { href: "/partnerships/contacts", label: "Contacts", icon: UserRound,   adminOnly: false },
-  // University partners: the record a school's landing page, emails and info
-  // sessions are all produced from. Admin only, because it is public-facing copy.
-  { href: "/schools",               label: "Schools",  icon: Landmark,    adminOnly: true },
+  { href: "/partnerships/deals",    label: "Deals",    icon: Handshake,   adminOnly: false },
+  // Last because it comes last: who they are, who we know, what we agreed, then
+  // the course page, sign-ups, emails and class. Not called "Schools", because
+  // Organizations is already the list of schools. Admin only: public-facing copy.
+  { href: "/partnerships/launch",   label: "Course Launch", icon: Rocket, adminOnly: true },
 ];
 
 const NAV_SECTIONS = [
   { label: "CRM",          keys: ["/home", "/ask", "/pipeline", "/students", "/cohorts", "/content", "/leads", "/tickets"] },
+  // Second, so it is on screen without scrolling: schools are the business now.
+  { label: "Partnerships", keys: ["/partnerships/organizations", "/partnerships/contacts", "/partnerships/deals", "/partnerships/launch"] },
   { label: "Outreach",    keys: ["/tasks", "/sequences", "/blast"] },
   { label: "Growth",      keys: ["/events", "/referrals", "/promo-codes"] },
-  { label: "Partnerships", keys: ["/partnerships/organizations", "/partnerships/deals", "/partnerships/contacts", "/schools"] },
   { label: "Admin",       keys: ["/outcomes", "/analytics", "/issues", "/team", "/automation"], adminOnly: true },
 ];
 

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Building2, Users, Handshake, CalendarDays, Tag, ExternalLink } from "lucide-react";
+import { ArrowLeft, Loader2, Building2, Users, Handshake, CalendarDays, Tag, ExternalLink, Rocket } from "lucide-react";
 import { contactLabel } from "@/components/crm/constants";
 
 interface Org {
@@ -11,6 +11,7 @@ interface Org {
   contacts: { id: string; firstName: string; lastName: string; email: string; jobTitle: string | null; tags: string[] }[];
   deals: { id: string; title: string; status: string; dealType: string; seats: number | null; totalValue: number | null; startDate: string | null }[];
   events: { id: string; title: string; slug: string; startsAt: string; location: string | null }[];
+  schoolProfile: { slug: string; publishedAt: string | null } | null;
   promoCodes: { id: string; code: string; discountPct: number | null; usedCount: number; active: boolean }[];
 }
 
@@ -54,7 +55,7 @@ export default function OrganizationPage() {
           <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: "#edf5f4", color: "#086c64" }}>
             <Building2 size={22} />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="text-xl font-display font-semibold" style={{ color: "#14211f" }}>{org.name}</h1>
             <p className="text-xs mt-0.5" style={{ color: "#949598" }}>{org.type.toLowerCase()}</p>
             {org.website && (
@@ -65,6 +66,13 @@ export default function OrganizationPage() {
             )}
             {org.notes && <p className="text-sm mt-3 leading-relaxed" style={{ color: "#5a6663" }}>{org.notes}</p>}
           </div>
+          {(org.schoolProfile || org.type === "UNIVERSITY") && (
+            <Link href={org.schoolProfile ? `/partnerships/launch/${org.schoolProfile.slug}` : `/partnerships/launch/new?org=${org.id}`}
+              className="inline-flex items-center gap-2 px-4 min-h-[40px] rounded-xl text-sm font-semibold flex-shrink-0"
+              style={org.schoolProfile ? { border: "1px solid #e4e0d6", color: "#14211f" } : { background: "#086c64", color: "#fff" }}>
+              <Rocket size={14} /> {org.schoolProfile ? (org.schoolProfile.publishedAt ? "Open their live course" : "Open their course draft") : "Launch a course"}
+            </Link>
+          )}
         </div>
       </div>
 

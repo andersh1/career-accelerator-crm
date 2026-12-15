@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { admin, fail, lmsBase } from "@/lib/school-server";
+import { accountFor, admin, fail, lmsBase, MADE_HERE } from "@/lib/school-server";
 import { COURSE_DEFAULTS, parseSchool, shorten, SLUG_OK } from "@/lib/school";
 import { changes, checklist, OUR_PHOTOS, standing } from "@/lib/school-checklist";
 
@@ -14,7 +14,7 @@ export async function GET() {
     const s = parseSchool(r.profile);
     if (!s) return [];
     const at = standing(checklist(s));
-    return [{ slug: s.slug, name: s.name, term: s.course.termLabel, logo: s.logo, color: s.color, live: Boolean(r.publishedAt && s.live), done: at.done, total: at.total, ready: at.ready, unpublished: changes(s).length }];
+    return [{ slug: s.slug, name: s.name, term: s.course.termLabel, logo: s.logo, color: s.color, live: Boolean(r.publishedAt && s.live), hasClass: Boolean(s.classId), done: at.done, total: at.total, ready: at.ready, unpublished: changes(s).length }];
   }));
 }
 
@@ -46,12 +46,17 @@ export async function POST(req: NextRequest) {
   });
   if (!school) return fail(400, "That did not save. Check the name and the page address.");
 
-  // One organization per school. If the CRM already knows them (a deal, a
-  // contact), hang the page off that record and do not create a twin.
-  const known = await prisma.organization.findFirst({ where: { name: { equals: name, mode: "insensitive" }, schoolProfile: { is: null } }, select: { id: true } });
+  const picked = typeof b.organizationId === "string"
+    ? await prisma.organization.findUnique({ where: { id: b.organizationId }, select: { id: true, name: true, website: true, schoolProfile: { select: { slug: true } } } })
+    : null;
+  const known = picked ? { id: picked.id, name: picked.name, website: picked.website, slug: picked.schoolProfile?.slug ?? null } : await accountFor(name);
+  if (known?.slug) return fail(409, `${known.name} already has a course here. Open it and start the next term.`, { slug: known.slug });
+
   await prisma.$transaction(async (tx) => {
-    const org = known ?? (await tx.organization.create({ data: { name, type: "UNIVERSITY", website: school.brand.website ?? null }, select: { id: true } }));
-    await tx.schoolProfile.create({ data: { organizationId: org.id, slug, profile: school as object } });
+    const website = school.brand.website ?? null;
+    const id = known?.id ?? (await tx.organization.create({ data: { name, type: "UNIVERSITY", website, createdBy: MADE_HERE }, select: { id: true } })).id;
+    if (known && !known.website && website) await tx.organization.update({ where: { id }, data: { website } });
+    await tx.schoolProfile.create({ data: { organizationId: id, slug, profile: school as object } });
   });
   return NextResponse.json({ slug });
 }

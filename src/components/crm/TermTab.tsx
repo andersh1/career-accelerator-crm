@@ -13,6 +13,7 @@
  * a list of moves rather than a wall of dates to check by eye.
  */
 import { useCallback, useEffect, useState } from "react";
+import { toEasternInput } from "@/lib/timezone";
 import { Loader2, Check, AlertTriangle, CalendarDays, Video, Users, ClipboardList } from "lucide-react";
 
 interface TermSession {
@@ -143,7 +144,7 @@ function RosterImport({ cohortId }: { cohortId: string }) {
         value={text}
         onChange={e => { setText(e.target.value); setPlan(null); }}
         rows={5}
-        placeholder={"Ada Lovelace, alovelace@wfu.edu\nbbarton@wfu.edu, Clara Barton"}
+        placeholder={"Ada Lovelace, alovelace@school.edu\nbbarton@school.edu, Clara Barton"}
         className="w-full px-3 py-2 text-sm rounded-xl focus:outline-none font-mono"
         style={{ border: "1px solid #e4e0d6", color: "#14211f" }}
       />
@@ -154,7 +155,7 @@ function RosterImport({ cohortId }: { cohortId: string }) {
           <input
             value={domain}
             onChange={e => setDomain(e.target.value)}
-            placeholder="wfu.edu"
+            placeholder="school.edu"
             className="mt-1 block px-3 py-2 text-sm rounded-xl focus:outline-none"
             style={{ border: "1px solid #e4e0d6", color: "#14211f" }}
           />
@@ -323,7 +324,7 @@ function StaffPanel({ cohortId }: { cohortId: string }) {
           <input
             value={email}
             onChange={e => setEmail(e.target.value)}
-            placeholder="name@wfu.edu"
+            placeholder="name@school.edu"
             className="mt-1 block w-full px-3 py-2 text-sm rounded-xl focus:outline-none"
             style={{ border: "1px solid #e4e0d6", color: "#14211f" }}
           />
@@ -368,7 +369,7 @@ function StaffPanel({ cohortId }: { cohortId: string }) {
   );
 }
 
-export default function TermTab({ cohortId, cohortName }: { cohortId: string; cohortName: string }) {
+export default function TermTab({ cohortId, cohortName, startDate }: { cohortId: string; cohortName: string; startDate?: string | null }) {
   /**
    * Other university cohorts that already have a term. Picking one copies its
    * shape and nothing else, which is how the next school is onboarded without a
@@ -380,7 +381,9 @@ export default function TermTab({ cohortId, cohortName }: { cohortId: string; co
   const [sessions, setSessions] = useState<TermSession[] | null>(null);
   const [loading,  setLoading]  = useState(true);
 
-  const [firstMeeting, setFirstMeeting] = useState("2027-01-12T14:00");
+  // Blank until it is known. This used to open on Wake Forest's first class, so
+  // the next school's calendar was one press away from being laid out in January.
+  const [firstMeeting, setFirstMeeting] = useState("");
   const [secondOffset, setSecondOffset] = useState(2);
   const [minutes,      setMinutes]      = useState(75);
   const [location,     setLocation]     = useState("");
@@ -397,6 +400,7 @@ export default function TermTab({ cohortId, cohortName }: { cohortId: string; co
     if (res.ok) {
       const data = await res.json();
       setSessions(data.sessions);
+      if (data.sessions?.length) setFirstMeeting(now => now || toEasternInput(data.sessions[0].startsAt));
       setCopySources(data.copySources ?? []);
     }
     setLoading(false);
@@ -450,7 +454,7 @@ export default function TermTab({ cohortId, cohortName }: { cohortId: string; co
     <div className="px-5 py-4 space-y-4">
       <p className="text-xs" style={{ color: "#5a6663" }}>
         <strong>{cohortName}</strong> is a university class: fourteen teaching weeks, two meetings a week,
-        twenty-eight in all. Tuesday is the Workshop and Thursday is the Skills Lab. The shape of the term
+        twenty-eight in all. The first each week is the Workshop and the second is the Skills Lab. The shape of the term
         comes from the curriculum map, so this only asks for the first class and fills in the rest, spring
         break included.
       </p>
@@ -474,6 +478,9 @@ export default function TermTab({ cohortId, cohortName }: { cohortId: string; co
               className="mt-1 block px-3 py-2 text-sm rounded-xl focus:outline-none"
               style={{ border: "1px solid #e4e0d6", color: "#14211f" }}
             />
+            {!firstMeeting && startDate && (
+              <span className="block mt-1">Starts {new Date(startDate).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}. Add the time, Eastern.</span>
+            )}
           </label>
           <label className="text-xs" style={{ color: "#5a6663" }}>
             Second day

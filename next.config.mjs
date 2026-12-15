@@ -20,6 +20,13 @@ function assertNoFloatingPromises() {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Course Launch was called Schools, at /schools, for its first day.
+  async redirects() {
+    return [
+      { source: "/schools", destination: "/partnerships/launch", permanent: false },
+      { source: "/schools/:path*", destination: "/partnerships/launch/:path*", permanent: false },
+    ];
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "**" },

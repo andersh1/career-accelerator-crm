@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { admin, fail, view } from "@/lib/school-server";
+import { accountFor, admin, fail, MADE_HERE, view } from "@/lib/school-server";
 import { parseSchool, type School } from "@/lib/school";
 import { canTick, checklist, OUR_PHOTOS } from "@/lib/school-checklist";
 
@@ -28,6 +28,11 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (!who) return fail(401, "Unauthorized");
   const body = await req.json().catch(() => null);
   if (!body) return fail(400, "Nothing to save.");
+
+  // Looked up before the transaction: renaming onto a school we already know
+  // means this course belongs under THAT account, not under a second one.
+  const newName = typeof body.patch?.name === "string" ? body.patch.name.trim() : "";
+  const account = newName ? await accountFor(newName) : null;
 
   const error = await prisma.$transaction(async (tx) => {
     // Locked, so two people editing different fields at once both land.
@@ -66,8 +71,19 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     }
 
     await tx.schoolProfile.update({ where: { slug: params.slug }, data: { profile: school as School as object } });
-    // The organization was created from this name, typo and all. Keep them together.
-    if (school.name !== now.name) await tx.organization.updateMany({ where: { id: row.organizationId, name: now.name }, data: { name: school.name } });
+    if (school.name !== now.name) {
+      if (account && account.id !== row.organizationId) {
+        if (account.slug) return { status: 409, text: `${account.name} already has a course here, at /${account.slug}.` };
+        if (now.live) return { status: 409, text: `${account.name} is already a separate organization, and this page has been live under another one. Merge them in Organizations first.` };
+        await tx.schoolProfile.update({ where: { slug: params.slug }, data: { organizationId: account.id } });
+        // Only ever an empty shell this tool made itself, seconds or days ago.
+        await tx.organization.deleteMany({ where: { id: row.organizationId, createdBy: MADE_HERE, contacts: { none: {} }, deals: { none: {} }, events: { none: {} }, promoCodes: { none: {} } } });
+      } else if (!account) {
+        // Keep an account we made in step with its name. One that people were
+        // already using keeps the name they gave it.
+        await tx.organization.updateMany({ where: { id: row.organizationId, createdBy: MADE_HERE }, data: { name: school.name } });
+      }
+    }
     return null;
   });
 

@@ -1,5 +1,5 @@
 import {
-  contrast, longDay, priceLine, sessionLabel, shorten, suggestAccent, suggestedJobAnswer, type School, type SchoolFacts,
+  contrast, jobQuestion, longDay, priceLine, sessionLabel, shorten, suggestAccent, suggestedJobAnswer, type School, type SchoolFacts,
 } from "@/lib/school";
 
 /**
@@ -150,7 +150,7 @@ export function checklist(s: School, now = new Date()): Section[] {
     item({ id: "contactEmail", label: "Their email", shown: mail, owner: "school", needed: "launch" },
       !mail ? null : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail) ? { level: "error", say: "That is not a complete email address." }
         : site && domain(mail) !== site ? { level: "note", say: `That address is at ${domain(mail)}, not ${site}.` } : null),
-    item({ id: "jobAnswer", label: "Can I take it alongside a summer job or internship?", shown: s.jobAnswer, owner: "us", needed: "launch",
+    item({ id: "jobAnswer", label: jobQuestion(s), shown: s.jobAnswer, owner: "us", needed: "launch",
       ...(s.jobAnswer ? {} : { say: suggestedJobAnswer(s), fix: { label: "Use this answer", patch: { jobAnswer: suggestedJobAnswer(s) } } }) }),
     item({ id: "address", label: "Mailing address, for the emails", shown: s.address, owner: "school", ask: "The mailing address for the footer of the emails", needed: "emails" }),
   ];
@@ -212,7 +212,7 @@ export function askMessage(s: School, sections: Section[]): string | null {
 /** What is different between the draft and what the public sees. */
 export function changes(s: School): { label: string; from: string; to: string }[] {
   if (!s.live) return [];
-  const say = (f: SchoolFacts) => new Map(checklist({ ...f, checks: {}, live: null, launch: null }).flatMap((x) => x.items).map((i) => [i.id, { label: i.label, v: i.shown ?? "Empty" }]));
+  const say = (f: SchoolFacts) => new Map(checklist({ ...f, checks: {}, live: null, launch: null, classId: null }).flatMap((x) => x.items).map((i) => [i.id, { label: i.label, v: i.shown ?? "Empty" }]));
   const now = say(s), was = say(s.live);
   const out = [...now].filter(([id, n]) => n.v !== was.get(id)?.v).map(([id, n]) => ({ label: n.label, from: was.get(id)?.v ?? "Empty", to: n.v }));
   // Pictures and colours all read "Chosen", so compare those by value.

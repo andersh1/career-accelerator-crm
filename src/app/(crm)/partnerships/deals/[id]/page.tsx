@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ArrowLeft, Loader2, ChevronDown, X, Plus, Building2,
+  ArrowLeft, Rocket, Loader2, ChevronDown, X, Plus, Building2,
   Users, Calendar, DollarSign, UserRound, Trash2, Search,
 } from "lucide-react";
 import { useToast } from "@/lib/toast";
@@ -472,6 +472,10 @@ export default function DealDetailPage() {
                 value={deal.orgName}
                 onSave={v => patch({ orgName: v })}
               />
+              <a href={`/partnerships/launch/new?name=${encodeURIComponent(deal.orgName)}`}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: "#086c64" }}>
+                <Rocket size={13} /> Launch their course
+              </a>
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-wide mb-1" style={{ color: "#949598" }}>Payment Type</p>
                 <select

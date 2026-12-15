@@ -88,6 +88,8 @@ export interface School extends SchoolFacts {
   live: SchoolFacts | null;
   /** Who pressed launch last, and that they said Dan had approved it. */
   launch: { by: string; at: string } | null;
+  /** The class in Cohorts this course is taught in, once someone has set it up. */
+  classId: string | null;
 }
 
 export const SLUG_OK = /^[a-z0-9][a-z0-9-]{1,39}$/;
@@ -167,6 +169,7 @@ export function parseSchool(value: unknown): School | null {
     checks: obj(raw.checks) as unknown as Record<string, SectionCheck>,
     live: parseFacts(raw.live),
     launch: text(l.by) && text(l.at) ? { by: l.by as string, at: l.at as string } : null,
+    classId: text(raw.classId),
   };
 }
 
@@ -204,6 +207,10 @@ export const priceLine = (s: SchoolFacts): string =>
 
 /** Who the course is hosted by: the college within the university, or the university. */
 export const host = (s: SchoolFacts): string => s.collegeName ?? s.name;
+
+/** David's question, which only says "summer" when the course is in the summer. */
+export const jobQuestion = (s: SchoolFacts): string =>
+  `Can I take it alongside a ${season(s) === "summer" ? "summer " : ""}job or internship?`;
 
 /** The proposed answer, offered in the CRM for someone to accept or rewrite. */
 export const suggestedJobAnswer = (s: SchoolFacts): string =>
@@ -321,6 +328,21 @@ export function radiusOf(s: SchoolFacts): number {
   if (!m) return 6;
   return Math.min(28, Math.max(0, Number(m[1]) * (m[2] === "rem" || m[2] === "em" ? 16 : 1)));
 }
+
+/** The terms someone could plausibly be setting up: the next five from today. */
+export function comingTerms(now = new Date()): string[] {
+  const y = now.getFullYear();
+  return [0, 1, 2]
+    .flatMap((d) => [{ t: `Spring ${y + d}`, at: new Date(y + d, 0, 10) }, { t: `Summer ${y + d}`, at: new Date(y + d, 4, 20) }, { t: `Fall ${y + d}`, at: new Date(y + d, 7, 25) }])
+    .filter((x) => x.at > now).slice(0, 5).map((x) => x.t);
+}
+
+/** Sorts terms in the order they happen. "Summer 2027" comes after "Spring 2027". */
+const termOrder = (t: string): number => {
+  const m = /^(Winter|Spring|Summer|Fall) (20\d\d)$/i.exec(t.trim());
+  return m ? Number(m[2]) * 10 + ["winter", "spring", "summer", "fall"].indexOf(m[1].toLowerCase()) : 0;
+};
+export const termsAfter = (current: string): string[] => comingTerms().filter((t) => termOrder(t) > termOrder(current));
 
 /** "University of New Haven" gives "newhaven". */
 export function slugify(name: string): string {

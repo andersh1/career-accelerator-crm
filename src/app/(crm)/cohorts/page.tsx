@@ -217,6 +217,16 @@ export default function CohortsPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  // /cohorts?open=<id> opens that class on its Term tab. Course Launch links here.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("open");
+    if (!id || loading || !cohorts.some(c => c.id === id)) return;
+    setExpanded(id);
+    setJumpTo({ id, tab: "term", n: Date.now() });
+    window.history.replaceState({}, "", "/cohorts");
+    setTimeout(() => document.getElementById(`cohort-${id}`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 150);
+  }, [loading, cohorts]);
+
   async function createCohort() {
     if (!newName.trim()) return;
     setSavingNew(true);
@@ -1469,7 +1479,7 @@ function CohortCard({
           {/* Term tab — a university class's 28 meetings. Only reachable for a
               UNIVERSITY cohort, since that is the only track with sessions. */}
           {activeTab === "term" && cohort.track === "UNIVERSITY" && (
-            <TermTab cohortId={cohort.id} cohortName={cohort.name} />
+            <TermTab cohortId={cohort.id} cohortName={cohort.name} startDate={cohort.startDate} />
           )}
 
           {/* Emails tab — per-cohort overrides of the shared copy. */}
