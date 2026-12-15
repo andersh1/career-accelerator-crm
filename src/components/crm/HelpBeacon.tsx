@@ -6,8 +6,7 @@ import {
   LayoutDashboard, Kanban, GraduationCap, BookOpen,
   UserRound, MessageSquare, Calendar, Mail, CheckSquare,
   Zap, BarChart2, LifeBuoy, ExternalLink, Users,
-  TrendingUp, Share2, Tag, Bug, Sparkles,
-} from "lucide-react";
+  TrendingUp, Share2, Tag, Bug, Sparkles, Landmark } from "lucide-react";
 
 interface Article {
   title: string;
@@ -252,6 +251,40 @@ const SECTIONS: Section[] = [
       {
         title: "How is a Blast different from a Sequence?",
         body:  "A Blast is a one-time send to many people at once — like a cohort announcement or an event invite. A Sequence is an automated drip to individual contacts over time. Use Blast for broadcasts, Sequence for nurture campaigns.",
+      },
+    ],
+  },
+  {
+    label: "Partnerships — Schools",
+    icon: <Landmark size={14} />,
+    articles: [
+      {
+        title: "What is Schools?",
+        body:  "Partnerships → Schools holds one record per university partner. Everything that school needs is produced from that single record: their landing page, their info sessions, and the facts on both.\n\nThe point is that adding the second university is filling in a record, not rebuilding a page. Admin only, because it is public-facing copy.",
+      },
+      {
+        title: "How do I add a school?",
+        body:  "Click 'Add a school'. Enter their name, the term (for example Summer 2027) and their website, then press 'Pull brand'.\n\nThat reads their public website and brings back their brand colours, their logo, their fonts and some photos. Nothing is applied automatically: you pick the colour they lead with and which logo to use. The pull is a good guess, not a confirmation, and a wrong brand colour is the first thing a university's marketing office notices.",
+      },
+      {
+        title: "Why does the page show their name as text instead of a logo?",
+        body:  "Because no logo has been picked yet. Open the school, press 'Pull brand' and click one of the logo candidates.\n\nThe tiles are grey on purpose: a lot of university logos are white for use on a dark header, and they would be invisible on a white tile.\n\nPicking a logo takes a copy of it, so the page never depends on their server still serving that file. Photos are different: those stay as links to their site, and you need the school's sign-off before the page goes live.",
+      },
+      {
+        title: "What is the list of missing facts?",
+        body:  "It is generated from the record, so it cannot go stale and nobody keeps a separate checklist. Each item is a field on the same screen, so chasing it and fixing it are not two places.\n\nMost are things only the school can tell you: the course number, the term dates, the meeting days and times, when registration opens, the registration link, the faculty of record, and a contact for questions.",
+      },
+      {
+        title: "How do I schedule info sessions?",
+        body:  "Open the school and use the Info sessions panel. Add the dates and times you have agreed, optionally paste a Zoom link, then press 'Schedule these sessions'.\n\nThey become ordinary CRM events, so everything Events already does applies to them: the public registration page, the 7-day and 24-hour reminders, attendance and the follow-up sequence.\n\nThe landing page then names those dates in its own words and points its button at the soonest one. Pressing the button twice is safe: one session per school per day, so you cannot create a duplicate that sends everyone two sets of reminders.",
+      },
+      {
+        title: "What does publishing do?",
+        body:  "The page is reachable at lms.vantagecareer.co/your-slug either way. Publishing is what takes it out of noindex, so it stops being hidden from search.\n\nPublishing is refused while any fact is still missing. That is deliberate: a page published with a date missing reads as a softened sentence where a real date should be, and a partner university is the wrong audience for that.",
+      },
+      {
+        title: "Why is a section of the landing page not showing?",
+        body:  "The project examples section only appears once those claims have been confirmed by Dan, and the quote cards only show quotes we actually have. Nothing on a partner page is a placeholder.\n\nThis is on purpose. Claims about real students are signed off by a person, never by a default value.",
       },
     ],
   },

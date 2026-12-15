@@ -1869,6 +1869,7 @@ model Organization {
   deals       Deal[]
   events      Event[]
   promoCodes  PromoCode[]
+  schoolProfile SchoolProfile?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @default(now()) @updatedAt
 }
@@ -1985,4 +1986,33 @@ model GmailAccount {
   createdAt    DateTime  @default(now())
 
   @@index([userId])
+}
+
+/// A university partner's landing-page profile: everything needed to produce
+/// their page, their emails and their info sessions from one record.
+///
+/// WHY ONE JSON COLUMN AND NOT TWENTY: this schema is mirrored BY HAND into
+/// the LMS's prisma/schema.prisma, and every column is a chance for the two to
+/// drift. The profile's shape is already defined and type-checked in the LMS
+/// at src/lib/school.ts, so the useful boundary is "the database stores a
+/// School, the application validates it". Adding a field to a school then
+/// needs no migration against a production database at all.
+///
+/// The database is shared with the LMS, which is the whole trick: the CRM
+/// writes this row and the LMS reads it to render /<slug>. No endpoint between
+/// them, no copy to keep in sync.
+model SchoolProfile {
+  id             String       @id @default(dbgenerated("(gen_random_uuid())::text"))
+  organizationId String       @unique
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The URL path the page is served at: "newhaven" gives /newhaven.
+  slug           String       @unique
+  /// One School record, as src/lib/school.ts defines it.
+  profile        Json
+  /// Null until someone publishes the page. Set means /<slug> is live.
+  publishedAt    DateTime?    @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@index([slug])
 }
