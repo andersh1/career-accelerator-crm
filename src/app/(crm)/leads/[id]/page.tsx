@@ -701,20 +701,25 @@ export default function LeadDetailPage() {
                 <ExternalLink size={14} /> View in LMS
               </button>
               <StudentProgressPanel leadId={id} />
-              <OutcomePanel
-                leadId={id}
-                outcome={{
-                  outcomeStatus:    lead.outcomeStatus,
-                  outcomeCompany:   lead.outcomeCompany,
-                  outcomeRole:      lead.outcomeRole,
-                  outcomeSalary:    lead.outcomeSalary,
-                  outcomeStartDate: lead.outcomeStartDate,
-                  outcomeNotes:     lead.outcomeNotes,
-                  outcomeUpdatedAt: lead.outcomeUpdatedAt,
-                }}
-                onSave={load}
-              />
             </>
+          )}
+
+          {/* Keyed on finishing or being in the program, not on an LMS account:
+              the founding cohort ran before the LMS existed and never had one. */}
+          {(hasStudentAccount || lead.stage === "ENROLLED" || lead.stage === "GRADUATED" || !!lead.outcomeStatus) && (
+            <OutcomePanel
+              leadId={id}
+              outcome={{
+                outcomeStatus:    lead.outcomeStatus,
+                outcomeCompany:   lead.outcomeCompany,
+                outcomeRole:      lead.outcomeRole,
+                outcomeSalary:    lead.outcomeSalary,
+                outcomeStartDate: lead.outcomeStartDate,
+                outcomeNotes:     lead.outcomeNotes,
+                outcomeUpdatedAt: lead.outcomeUpdatedAt,
+              }}
+              onSave={load}
+            />
           )}
         </div>
 

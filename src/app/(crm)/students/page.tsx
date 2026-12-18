@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { studentCohort } from "@/lib/student-cohort";
 import Link from "next/link";
 import {
   GraduationCap, Mail, Phone, Search, MessageSquare,
@@ -61,7 +62,7 @@ export default function StudentsPage() {
       const lmsMap = new Map(lmsData.map(s => [s.email.toLowerCase(), s]));
       setStudents(leads.map(l => {
         const lms = lmsMap.get(l.email.toLowerCase());
-        const fallbackCohort = l.tags.includes("founding-cohort") ? "Founding Cohort (Summer 2026)" : null;
+        const fallbackCohort = studentCohort(null, l.tags);
         return lms
           ? { ...l, cohort: lms.cohort ?? fallbackCohort, sectionsCompleted: lms.sectionsCompleted, lastActiveAt: lms.lastActiveAt, certificateIssuedAt: lms.certificateIssuedAt, openFlags: lms.openFlags ?? [] }
           : { ...l, cohort: fallbackCohort };

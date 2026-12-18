@@ -21,7 +21,7 @@ interface OutcomeLead {
   outcomeNotes:       string | null;
   outcomeUpdatedAt:   string | null;
   outcomeEmailSentAt: string | null;
-  enrolledUser: { cohort: string | null; createdAt: string } | null;
+  cohort: string | null;
 }
 
 interface Stats {
@@ -90,7 +90,7 @@ export default function OutcomesPage() {
           </h1>
           <p className="text-sm mt-0.5" style={{ color: "#949598" }}>
             {tab === "placements"
-              ? "Where enrolled students land after the program"
+              ? "Where students land, during and after the program"
               : "What Fellows said about it, cleared and ready for marketing"}
           </p>
         </div>
@@ -128,7 +128,7 @@ export default function OutcomesPage() {
       {stats && (
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
           {[
-            { label: "Total enrolled", value: stats.total,          color: "#14211f" },
+            { label: "Total students", value: stats.total,          color: "#14211f" },
             { label: "Placed",         value: stats.placed,         color: "#059669" },
             { label: "Still searching",value: stats.stillSearching, color: "#d97706" },
             { label: "Not logging",    value: stats.unlogged,       color: "#949598" },
@@ -188,7 +188,7 @@ export default function OutcomesPage() {
       ) : leads.length === 0 ? (
         <div className="card shadow-sm p-16 text-center">
           <Trophy size={32} className="mx-auto mb-3 opacity-20" />
-          <p className="text-sm font-semibold" style={{ color: "#949598" }}>No enrolled students match this filter</p>
+          <p className="text-sm font-semibold" style={{ color: "#949598" }}>No students match this filter</p>
         </div>
       ) : (
         <div className="card shadow-sm overflow-hidden">
@@ -264,8 +264,8 @@ export default function OutcomesPage() {
 
                     {/* Cohort */}
                     <td className="px-4 py-3 hidden md:table-cell">
-                      {lead.enrolledUser?.cohort ? (
-                        <span className="text-xs font-medium" style={{ color: "#5a6663" }}>{lead.enrolledUser.cohort}</span>
+                      {lead.cohort ? (
+                        <span className="text-xs font-medium" style={{ color: "#5a6663" }}>{lead.cohort}</span>
                       ) : (
                         <span style={{ color: "#c9c4b8" }}>—</span>
                       )}

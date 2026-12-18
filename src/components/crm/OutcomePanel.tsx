@@ -23,6 +23,7 @@ interface Props {
 export default function OutcomePanel({ leadId, outcome, onSave }: Props) {
   const [editing, setEditing]       = useState(false);
   const [saving,  setSaving]        = useState(false);
+  const [error,   setError]         = useState<string | null>(null);
 
   const [status,    setStatus]    = useState(outcome.outcomeStatus    ?? "PENDING");
   const [company,   setCompany]   = useState(outcome.outcomeCompany   ?? "");
@@ -38,12 +39,14 @@ export default function OutcomePanel({ leadId, outcome, onSave }: Props) {
     setSalary(outcome.outcomeSalary != null ? String(outcome.outcomeSalary) : "");
     setStartDate(outcome.outcomeStartDate ? outcome.outcomeStartDate.slice(0, 10) : "");
     setNotes(outcome.outcomeNotes      ?? "");
+    setError(null);
     setEditing(true);
   }
 
   async function save() {
     setSaving(true);
-    await fetch(`/api/crm/leads/${leadId}`, {
+    setError(null);
+    const res = await fetch(`/api/crm/leads/${leadId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -55,8 +58,13 @@ export default function OutcomePanel({ leadId, outcome, onSave }: Props) {
         outcomeNotes:     notes    || null,
         outcomeUpdatedAt: new Date().toISOString(),
       }),
-    });
+    }).catch(() => null);
     setSaving(false);
+    // Keep the form open on failure, so nobody walks off thinking it saved.
+    if (!res?.ok) {
+      setError("That did not save. Your entries are still here, please try again.");
+      return;
+    }
     setEditing(false);
     onSave();
   }
@@ -195,6 +203,8 @@ export default function OutcomePanel({ leadId, outcome, onSave }: Props) {
               className="w-full text-sm border border-[#e4e0d6] rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 resize-none"
               style={{ color: "#14211f" }} />
           </div>
+
+          {error && <p role="alert" className="text-xs font-semibold text-red-600">{error}</p>}
 
           {/* Actions */}
           <div className="flex items-center gap-2 pt-1">
