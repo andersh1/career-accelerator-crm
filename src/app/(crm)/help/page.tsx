@@ -95,7 +95,7 @@ const sections: Section[] = [
       { title: "Inline stage change", desc: "Click any stage badge in the table (or on a mobile card) to change the stage without opening the lead. Changes save immediately." },
       { title: "Lead scoring", desc: "Every lead gets an automatic score (0–100) based on stage, priority, deal value, and recent activity. Higher score = closer to enrolled." },
       { title: "Automatic owner", desc: "New leads arrive with an owner already set: applications and consultation bookings go to Dan, program-info and waitlist enquiries go to David. The lead's timeline records the routing, and Dan, Caleb and David all get the alert email whoever owns it. Setting an owner by hand from the Owner dropdown always overrides the routing." },
-      { title: "Cold lead warning", desc: "A ⚠️ icon appears on any active lead not touched in 14+ days, so nothing slips through the cracks." },
+      { title: "Cold lead warning", desc: "A ⚠️ icon appears on any open deal not touched in 14+ days. People who graduated, withdrew, were declined or asked to keep in touch are never called stale." },
       { title: "Bulk actions", desc: "Check multiple leads then use the action bar to move stage, set priority, add a tag, or delete — all at once." },
       { title: "Saved views", desc: "Apply filters, then click \"Save view\" to pin that combo as a one-click chip above the table. Great for \"Hot Leads\" or \"This Week's Calls\"." },
       { title: "Duplicate detection", desc: "The system scans for leads with matching names or emails and shows an alert. Use the Merge button to combine duplicate records without losing history." },
@@ -163,7 +163,7 @@ const sections: Section[] = [
     color: "text-teal-600 bg-teal-50",
     items: [
       { title: "Personal task list", desc: "Create tasks for yourself or assign to team members. Each task can link to a specific lead for context." },
-      { title: "Due dates", desc: "Overdue tasks show a red indicator. The Home dashboard surfaces your most urgent open tasks." },
+      { title: "Due dates", desc: "Overdue tasks show a red indicator. Tasks due today, or up to a week late, are in the morning brief email of whoever they are assigned to. Later than that they wait on this page, with a reminder on Mondays, because a follow-up that old needs a new date or closing." },
     ],
   },
   {
@@ -383,7 +383,7 @@ const sections: Section[] = [
     color: "text-slate-600 bg-slate-100",
     items: [
       { title: "Daily sequences", desc: "Runs at 1 PM UTC — sends the next pending email in each active sequence enrollment." },
-      { title: "Daily notifications", desc: "Runs at 12 PM UTC — checks for cold leads (14+ days inactive) and queues CRM notifications." },
+      { title: "Daily notifications", desc: "Runs at 12 PM UTC — checks for overdue tasks, cold leads and stale offers. Overdue tasks are one line in the bell that stays current, not a new alert each day." },
       { title: "Event reminders", desc: "Runs at 2 PM UTC daily — finds events 7 days out (sends 7-day reminder) and events 24 hours out (sends 24-hour reminder). Each reminder is sent once and flagged so it doesn't duplicate. Requires CRON_SECRET env var on Vercel.", tip: "Vercel cron" },
       { title: "Weekly report", desc: "Runs Monday at 8 AM UTC — sends the leadership digest to all Admins via email." },
       { title: "Gmail sync", desc: "Runs at 9 AM UTC — reads each connected admin's SENT mail and files anything addressed to a lead onto that lead's timeline. It does not see replies; use the Cc address for those. If it fails, the Settings card says \"Not syncing\" instead of showing a green badge." },

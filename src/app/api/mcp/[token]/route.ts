@@ -7,6 +7,7 @@
  * Stateless Streamable-HTTP JSON-RPC server: initialize / tools/list / tools/call.
  * The token identifies the admin, so reads are gated and writes are attributed.
  */
+import { runningCohortIds } from "@/lib/running-cohorts";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { leadSearchWhere } from "@/lib/lead-search";
@@ -165,13 +166,14 @@ const TOOLS = [
   },
   {
     name: "create_task",
-    description: "Create a follow-up task on a lead/student's CRM record, assigned to you. dueDate optional (YYYY-MM-DD).",
+    description: "Create a follow-up task on a lead/student's CRM record. It is assigned to you unless you pass assignedTo. If someone else owns the contact, the result says so: ask whose follow-up it is. dueDate optional (YYYY-MM-DD).",
     inputSchema: {
       type: "object",
       properties: {
         leadQuery: { type: "string", description: "Lead/student name or email" },
         title: { type: "string" },
         dueDate: { type: "string", description: "YYYY-MM-DD, optional" },
+        assignedTo: { type: "string", description: "Whose task it is: a teammate's name or email. Leave out for yourself." },
       },
       required: ["leadQuery", "title"],
     },
@@ -605,8 +607,10 @@ async function runTool(
     const modNum = Number(input.moduleNumber);
     const mod = await prisma.module.findUnique({ where: { number: modNum }, select: { id: true, title: true } });
     if (!mod) return JSON.stringify({ error: "Module not found" });
+    // Cohorts still being taught. Counting graduates made every module look
+    // like it had work outstanding.
     const students = await prisma.user.findMany({
-      where: { role: "STUDENT", withdrawnAt: null, onboardedAt: { not: null } },
+      where: { role: "STUDENT", withdrawnAt: null, isTestAccount: false, onboardedAt: { not: null }, cohortId: { in: await runningCohortIds() } },
       select: { id: true, name: true },
     });
     const ids = students.map(s => s.id);
@@ -1439,10 +1443,26 @@ async function runTool(
     const dueDate = typeof input.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.dueDate)
       ? new Date(`${input.dueDate}T17:00:00-04:00`)
       : null;
+    // Whoever asks is not always who should follow up. Fourteen of David's
+    // contacts had their follow-ups land on Dan this way.
+    const who = String(input.assignedTo ?? "").trim();
+    let assignee = admin.email;
+    if (who) {
+      const mate = await prisma.user.findMany({
+        where: { crmRole: "ADMIN", OR: [{ email: { equals: who, mode: "insensitive" } }, { name: { contains: who, mode: "insensitive" } }] },
+        select: { email: true }, take: 2,
+      });
+      if (mate.length !== 1) return JSON.stringify({ error: `No single teammate matches "${who}". Task not created.` });
+      assignee = mate[0].email;
+    }
     await prisma.task.create({
-      data: { leadId: lead.id, title, dueAt: dueDate, createdBy: admin.id, assignedTo: admin.email },
+      data: { leadId: lead.id, title, dueAt: dueDate, createdBy: admin.id, assignedTo: assignee },
     });
-    return JSON.stringify({ ok: true, task: title, on: `${lead.firstName} ${lead.lastName}`, due: dueDate, assignedTo: admin.email });
+    const owner = (await prisma.lead.findUnique({ where: { id: lead.id }, select: { assignedTo: true } }))?.assignedTo;
+    return JSON.stringify({
+      ok: true, task: title, on: `${lead.firstName} ${lead.lastName}`, due: dueDate, assignedTo: assignee,
+      ...(owner && owner.toLowerCase() !== assignee.toLowerCase() ? { note: `${owner} owns this contact. Check whether this follow-up is theirs.` } : {}),
+    });
   }
 
   return JSON.stringify({ error: `Unknown tool: ${name}` });

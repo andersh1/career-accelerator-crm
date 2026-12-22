@@ -8,6 +8,7 @@ import { getServerSession } from "next-auth";
 import Anthropic from "@anthropic-ai/sdk";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { CHASEABLE } from "@/lib/chaseable";
 
 export const maxDuration = 60;
 
@@ -49,17 +50,13 @@ export async function POST() {
 
   const [tasks, pipeline, sessionsToday] = await Promise.all([
     prisma.task.findMany({
-      where: { completedAt: null },
+      where: { completedAt: null, lead: { deletedAt: null } },
       include: { lead: { select: { id: true, firstName: true, lastName: true, stage: true } } },
       orderBy: { dueAt: "asc" },
       take: 40,
     }),
     prisma.lead.findMany({
-      where: {
-        deletedAt: null,
-        stage: { notIn: ["ENROLLED", "GRADUATED", "LOST"] },
-        NOT: { leadType: "STUDENT" },
-      },
+      where: CHASEABLE,
       select: {
         id: true, firstName: true, lastName: true, stage: true, priority: true,
         source: true, updatedAt: true, notes: true,

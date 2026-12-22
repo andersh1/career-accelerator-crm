@@ -6,31 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendSlack, coldLeadBlocks } from "@/lib/slack";
 import { alertStaleGmailConnections, alertDeadGmailSync } from "@/lib/gmail-health";
-import { ACTIVE_STAGES, NON_PARTICIPANT_TYPES } from "@/components/crm/constants";
-
-/**
- * Who is worth chasing.
- *
- * This used to be a denylist — every stage except ENROLLED and LOST — and it
- * swept up everyone the programme was already finished with. On 23 Oct 2026 all
- * eleven "cold leads" were people nobody should have been chasing: two
- * graduated, three withdrawn, one declined, two keeping in touch, and three
- * soft-deleted test records that the query never checked for.
- *
- * An allowlist cannot fail that way. ACTIVE_STAGES is the live pipeline, so a
- * stage nobody anticipated stays out until someone decides it belongs in.
- *
- * leadType is matched with an OR because the column is nullable: a bare notIn
- * evaluates to NULL for a null leadType and silently drops those leads.
- */
-const CHASEABLE = {
-  deletedAt: null,
-  stage: { in: [...ACTIVE_STAGES] as string[] },
-  OR: [
-    { leadType: null },
-    { leadType: { notIn: Array.from(NON_PARTICIPANT_TYPES) } },
-  ],
-};
+import { CHASEABLE } from "@/lib/chaseable";
 
 function authOk(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
@@ -68,34 +44,42 @@ export async function GET(req: NextRequest) {
    * excluded, because that record is gone. The digest solves the volume; it
    * does not need to solve it by dropping work.
    */
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
   const overdueTasks = await prisma.task.findMany({
     where: { completedAt: null, dueAt: { lt: yesterday }, lead: { deletedAt: null } },
     select: { leadId: true, dueAt: true },
     orderBy: { dueAt: "asc" },
   });
 
-  if (overdueTasks.length > 0) {
-    const alreadyToday = await prisma.cRMNotification.findFirst({
-      where: { type: "TASK_OVERDUE", createdAt: { gte: todayStart } },
-    });
-    const people  = new Set(overdueTasks.map(t => t.leadId)).size;
-    const oldest  = overdueTasks[0].dueAt;
-    const days    = oldest ? Math.floor((now.getTime() - oldest.getTime()) / 86400000) : 0;
-
-    if (!alreadyToday) {
-      await prisma.cRMNotification.create({
-        data: {
-          type:  "TASK_OVERDUE",
-          title: overdueTasks.length === 1
-            ? "1 task is overdue"
-            : `${overdueTasks.length} tasks are overdue`,
-          body:  `Across ${people} ${people === 1 ? "lead" : "leads"} · oldest ${days} ${days === 1 ? "day" : "days"} past due`,
-          href:  `/tasks`,
-        },
-      });
-      created++;
+  /**
+   * And one row, kept current, rather than a new row each morning. Thirteen
+   * tasks overdue for a fortnight is one fact; as fourteen unread rows it made
+   * the bell something to ignore.
+   */
+  const unread = await prisma.cRMNotification.findMany({
+    where: { type: "TASK_OVERDUE", read: false }, orderBy: { createdAt: "desc" }, select: { id: true, title: true },
+  });
+  if (overdueTasks.length === 0) {
+    await prisma.cRMNotification.updateMany({ where: { type: "TASK_OVERDUE", read: false }, data: { read: true } });
+  } else {
+    const people = new Set(overdueTasks.map(t => t.leadId)).size;
+    const oldest = overdueTasks[0].dueAt;
+    const days   = oldest ? Math.floor((now.getTime() - oldest.getTime()) / 86400000) : 0;
+    const data = {
+      title: overdueTasks.length === 1 ? "1 task is overdue" : `${overdueTasks.length} tasks are overdue`,
+      body:  `Across ${people} ${people === 1 ? "lead" : "leads"} · oldest ${days} ${days === 1 ? "day" : "days"} past due`,
+    };
+    if (unread.length > 1) {
+      await prisma.cRMNotification.updateMany({ where: { id: { in: unread.slice(1).map(n => n.id) } }, data: { read: true } });
+    }
+    if (unread[0]) {
+      await prisma.cRMNotification.update({ where: { id: unread[0].id }, data });
+    } else {
+      // Read it already? Say it again only when the number changes, or weekly.
+      const last = await prisma.cRMNotification.findFirst({ where: { type: "TASK_OVERDUE" }, orderBy: { createdAt: "desc" } });
+      if (!last || last.title !== data.title || last.createdAt < sevenDaysAgo) {
+        await prisma.cRMNotification.create({ data: { type: "TASK_OVERDUE", ...data, href: "/tasks" } });
+        created++;
+      }
     }
   }
 

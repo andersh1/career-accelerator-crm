@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Resend } from "resend";
 import { mailFrom } from "@/lib/mail-from";
+import { isChaseable } from "@/lib/chaseable";
 import { FUNNEL_STAGES, STAGE_PROXIMITY, STAGE_PROBABILITY, STAGE_HEX, stageLabel } from "@/components/crm/constants";
 
 const resend  = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest) {
       where: { deletedAt: null },
       select: {
         id: true, firstName: true, lastName: true, email: true,
-        stage: true, dealValue: true, priority: true,
+        stage: true, leadType: true, dealValue: true, priority: true,
         createdAt: true, updatedAt: true,
       },
     }),
@@ -66,8 +67,7 @@ export async function GET(req: NextRequest) {
   // ── KPIs ───────────────────────────────────────────────────────────────────
   const total       = leads.length;
   const enrolled    = leads.filter(l => l.stage === "ENROLLED").length;
-  const lost        = leads.filter(l => l.stage === "LOST").length;
-  const active      = total - enrolled - lost;
+  const active      = leads.filter(isChaseable).length;
   const winRate     = pct(enrolled, total);
   const pipeline    = leads.filter(l => l.stage !== "LOST").reduce((s, l) => s + (l.dealValue ?? 0), 0);
   const weighted    = leads.filter(l => l.stage !== "LOST").reduce((s, l) => s + (l.dealValue ?? 0) * (STAGE_PROB[l.stage] ?? 0.05), 0);
@@ -91,7 +91,7 @@ export async function GET(req: NextRequest) {
   // Sort by stage proximity to enrolled, then recency
   const STAGE_ORDER = STAGE_PROXIMITY;
   const focusLeads = [...leads]
-    .filter(l => !["ENROLLED", "LOST"].includes(l.stage))
+    .filter(isChaseable)
     .sort((a, b) => {
       const stageDiff = (STAGE_ORDER[a.stage] ?? 9) - (STAGE_ORDER[b.stage] ?? 9);
       if (stageDiff !== 0) return stageDiff;
@@ -101,7 +101,7 @@ export async function GET(req: NextRequest) {
 
   // ── Cold high-priority leads ───────────────────────────────────────────────
   const coldLeads = leads.filter(
-    l => !["ENROLLED", "LOST"].includes(l.stage) &&
+    l => isChaseable(l) &&
          l.updatedAt < weekAgo &&
          ["HIGH", "URGENT"].includes(l.priority)
   ).slice(0, 5);

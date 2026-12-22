@@ -7,6 +7,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ACTIVE_STAGES } from "@/components/crm/constants";
+import { CHASEABLE } from "@/lib/chaseable";
+import { runningCohortIds } from "@/lib/running-cohorts";
 
 const STALE_DAYS = 14;
 
@@ -21,6 +23,8 @@ export async function GET() {
   const staleDate = new Date(now.getTime() - STALE_DAYS * 86400000);
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  const runningIds = await runningCohortIds(now);
 
   const [tasks, newApplications, hotLeads, staleLeads, recentActivity, pipelineLeads, cohorts, lostLeads,
     recentCompletions, enrolledUsers, recentSurveys] = await Promise.all([
@@ -75,12 +79,7 @@ export async function GET() {
 
     // Stale leads: active but not touched in 14+ days
     prisma.lead.findMany({
-      where: {
-        deletedAt: null,
-        stage: { notIn: ["ENROLLED", "LOST"] },
-        leadType: { not: "CONTACT" },
-        updatedAt: { lte: staleDate },
-      },
+      where: { ...CHASEABLE, updatedAt: { lte: staleDate } },
       select: {
         id: true, firstName: true, lastName: true, email: true,
         stage: true, priority: true, updatedAt: true,
@@ -141,8 +140,9 @@ export async function GET() {
 
     // All enrolled students for at-risk check
     prisma.user.findMany({
-      // Only onboarded students can be "at risk" — pre-launch cohorts stay quiet.
-      where: { role: "STUDENT", withdrawnAt: null, cohortId: { not: null }, onboardedAt: { not: null } },
+      // Only onboarded students in a cohort still being taught. A graduate who
+      // has stopped logging in has finished.
+      where: { role: "STUDENT", withdrawnAt: null, isTestAccount: false, cohortId: { in: runningIds }, onboardedAt: { not: null } },
       select: {
         id: true, name: true, email: true, cohort: true, onboardedAt: true,
         progress: { orderBy: { completedAt: "desc" }, take: 1, select: { completedAt: true } },
@@ -239,7 +239,7 @@ export async function GET() {
       active: allLeads - totalEnrolled - totalLost,
       overdueCount,
       todayCount,
-      staleCount: await prisma.lead.count({ where: { deletedAt: null, stage: { notIn: ["ENROLLED", "LOST"] }, leadType: { not: "CONTACT" }, updatedAt: { lte: staleDate } } }),
+      staleCount: await prisma.lead.count({ where: { ...CHASEABLE, updatedAt: { lte: staleDate } } }),
       hotCount: hotLeads.length,
     },
   });
