@@ -163,7 +163,7 @@ const sections: Section[] = [
     color: "text-teal-600 bg-teal-50",
     items: [
       { title: "Personal task list", desc: "Create tasks for yourself or assign to team members. Each task can link to a specific lead for context." },
-      { title: "Due dates", desc: "Overdue tasks show a red indicator. Tasks due today, or up to a week late, are in the morning brief email of whoever they are assigned to. Later than that they wait on this page, with a reminder on Mondays, because a follow-up that old needs a new date or closing." },
+      { title: "Due dates", desc: "Overdue tasks show a red indicator. Tasks due today, or up to a week late, are in the morning brief email when they are assigned to Dan or Caleb. Later than that they wait on this page, with a reminder on Mondays, because a follow-up that old needs a new date or closing." },
     ],
   },
   {
