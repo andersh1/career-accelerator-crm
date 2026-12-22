@@ -1,5 +1,7 @@
 "use client";
 
+import ApplicantViews from "@/components/crm/ApplicantViews";
+import { isChaseable } from "@/lib/chaseable";
 import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -318,9 +320,12 @@ export default function LeadsPage() {
   }, [load]);
 
   const STALE_MS = 14 * 24 * 60 * 60 * 1000;
+  // Only people still deciding can go stale. A graduate is not overdue a call.
+  const isStale = (l: { stage: string; leadType?: string | null; updatedAt: string | Date }) =>
+    isChaseable(l) && Date.now() - new Date(l.updatedAt).getTime() > STALE_MS;
   const quickFiltered = leads.filter(l => {
     if (quickFilter === "hot")        return (l.score ?? 0) >= 70;
-    if (quickFilter === "stale")      return Date.now() - new Date(l.updatedAt).getTime() > STALE_MS;
+    if (quickFilter === "stale")      return isStale(l);
     if (quickFilter === "unassigned") return !l.assignedTo;
     return true;
   });
@@ -489,7 +494,8 @@ export default function LeadsPage() {
       <div className="flex items-center justify-between mb-6 gap-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#949598" }}>Vantage Career Accelerator</p>
-          <h1 className="text-xl sm:text-2xl font-display font-semibold" style={{ color: "#14211f" }}>All Leads</h1>
+          <h1 className="text-xl sm:text-2xl font-display font-semibold" style={{ color: "#14211f" }}>Applicants</h1>
+          <div className="mt-2 mb-1"><ApplicantViews here="/leads" /></div>
           <p className="text-xs sm:text-sm mt-0.5" style={{ color: "#949598" }}>{leads.length} lead{leads.length !== 1 ? "s" : ""} total</p>
         </div>
         <div className="flex items-center gap-2">
@@ -663,7 +669,7 @@ export default function LeadsPage() {
       <div className="flex items-center gap-2 mb-4 flex-wrap">
         {([
           { key: "hot",        label: "🔥 Hot",        count: leads.filter(l => (l.score ?? 0) >= 70).length },
-          { key: "stale",      label: "⏳ Stale 14d+", count: leads.filter(l => Date.now() - new Date(l.updatedAt).getTime() > STALE_MS).length },
+          { key: "stale",      label: "⏳ Stale 14d+", count: leads.filter(isStale).length },
           { key: "unassigned", label: "👤 Unassigned", count: leads.filter(l => !l.assignedTo).length },
         ] as const).map(chip => (
           <button key={chip.key}
@@ -947,8 +953,7 @@ export default function LeadsPage() {
                                 className="font-semibold hover:underline transition block" style={{ color: "#14211f" }}>
                                 {lead.firstName} {lead.lastName}
                               </Link>
-                              {!["ENROLLED","LOST"].includes(lead.stage) &&
-                               (Date.now() - new Date(lead.updatedAt).getTime()) > 14 * 86400000 && (
+                              {isStale(lead) && (
                                 <span title="Not touched in 14+ days" className="text-amber-400 flex-shrink-0">⚠️</span>
                               )}
                             </div>
@@ -1018,8 +1023,7 @@ export default function LeadsPage() {
               const stg        = stageInfo(lead.stage);
               const isSelected = selected.has(lead.id);
               const ts         = timeSince(lead.updatedAt);
-              const isCold     = !["ENROLLED","LOST"].includes(lead.stage) &&
-                                 (Date.now() - new Date(lead.updatedAt).getTime()) > 14 * 86400000;
+              const isCold     = isStale(lead);
               return (
                 <div key={lead.id}
                   className={`bg-white border rounded-2xl shadow-sm transition ${

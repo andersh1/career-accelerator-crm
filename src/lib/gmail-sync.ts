@@ -9,6 +9,8 @@
  * A sync reads SENT mail only. Replies from a Fellow, a parent or a partner
  * have never been visible to it; that is what the Cc address is for.
  */
+import { CHASEABLE } from "@/lib/chaseable";
+import { NON_PARTICIPANT_TYPES } from "@/components/crm/constants";
 import { prisma } from "@/lib/prisma";
 import { alertGmailBroken } from "@/lib/gmail-health";
 
@@ -157,16 +159,19 @@ export async function syncGmailAccount(
     return { mailbox: account.email, synced: 0, skipped: 0, error: code };
   }
 
+  // Before the early return below: a day with nothing sent can still have replies.
+  const replies = await repliesOn() ? await syncReplies(account, accessToken, after) : 0;
+
   const listData = await listRes.json() as { messages?: { id: string }[] };
   const messageIds = listData.messages ?? [];
 
   if (messageIds.length === 0) {
     await recordOutcome(account, { syncedAt: syncStart, syncError: null });
-    return { mailbox: account.email, synced: 0, skipped: 0 };
+    return { mailbox: account.email, synced: replies, skipped: 0 };
   }
 
   const emailToLeadId = new Map(leads.map(l => [l.email.toLowerCase(), l.id]));
-  let synced = 0;
+  let synced = replies;
   let skipped = 0;
 
   for (const { id: msgId } of messageIds) {
@@ -230,6 +235,78 @@ export async function syncGmailAccount(
   // Cleared, so a connection that recovers stops being reported as broken.
   await recordOutcome(account, { syncedAt: syncStart, syncError: null });
   return { mailbox: account.email, synced, skipped };
+}
+
+/**
+ * REPLIES.
+ *
+ * The sync only ever read "in:sent", so the CRM knew every email we wrote and
+ * not one that came back. "No reply from Dean Strawser?" had to be checked by
+ * hand, thirteen times over.
+ *
+ * It reads other people's mail to a teammate, so it is off until the team
+ * agrees (AppSetting "gmail.sync-replies" = "true"), and it is narrow by
+ * construction: Gmail is asked for mail FROM named partner contacts and open
+ * applicants, so nothing else in the inbox is ever fetched. Enrolled Fellows
+ * are left out on purpose; what they write to their coach is not CRM data.
+ */
+export const REPLIES_KEY = "gmail.sync-replies";
+const SENDERS_PER_QUERY = 25;
+
+async function repliesOn(): Promise<boolean> {
+  return (await prisma.appSetting.findUnique({ where: { key: REPLIES_KEY } }))?.value === "true";
+}
+
+export async function syncReplies(account: SyncableAccount, accessToken: string, after: number): Promise<number> {
+  const people = await prisma.lead.findMany({
+    where: { deletedAt: null, OR: [{ leadType: { in: Array.from(NON_PARTICIPANT_TYPES) } }, CHASEABLE] },
+    select: { id: true, email: true },
+  });
+  // A malformed address would widen the search rather than narrow it.
+  const byEmail = new Map(people.map(p => [p.email.trim().toLowerCase(), p.id] as const).filter(([e]) => /^[^\s@"(){}]+@[^\s@"(){}]+\.[^\s@"(){}]+$/.test(e)));
+  const senders = Array.from(byEmail.keys());
+  let added = 0;
+
+  for (let i = 0; i < senders.length; i += SENDERS_PER_QUERY) {
+    const from = senders.slice(i, i + SENDERS_PER_QUERY).join(" OR ");
+    const q = encodeURIComponent(`from:(${from}) -in:sent -in:drafts -in:spam -in:trash after:${after}`);
+    const headers = { Authorization: `Bearer ${accessToken}` };
+    try {
+      const list = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${q}&maxResults=100`, { headers });
+      if (!list.ok) { console.error("[gmail-replies] list failed", account.email, list.status); continue; }
+      for (const { id } of ((await list.json()) as { messages?: { id: string }[] }).messages ?? []) {
+        const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`, { headers });
+        if (!res.ok) continue;
+        const msg = await res.json() as GmailMessage;
+        const h = msg.payload.headers ?? [];
+        const raw = getHeader(h, "From");
+        const sender = (raw.match(/<([^>]+)>/)?.[1] ?? raw).trim().toLowerCase();
+        // Gmail's from: also matches display names. Only the real address counts.
+        const leadId = byEmail.get(sender);
+        if (!leadId) continue;
+        const subject = getHeader(h, "Subject") || "(no subject)";
+        const at = new Date(getHeader(h, "Date") || Date.now());
+        // The same reply can reach two connected mailboxes, or the Cc address.
+        const seen = await prisma.leadActivity.findFirst({
+          where: { leadId, type: "EMAIL", OR: [
+            { metadata: { contains: id } },
+            { subject, createdAt: { gte: new Date(at.getTime() - 600_000), lte: new Date(at.getTime() + 600_000) }, metadata: { contains: "INBOUND" } },
+          ] },
+          select: { id: true },
+        });
+        if (seen) continue;
+        await prisma.leadActivity.create({
+          data: {
+            leadId, type: "EMAIL", subject, emailTo: account.email, content: extractBody(msg.payload).slice(0, 4000),
+            source: "GMAIL_SYNC", createdAt: at,
+            metadata: JSON.stringify({ gmailMessageId: id, mailbox: account.email, direction: "INBOUND", from: sender }),
+          },
+        });
+        added++;
+      }
+    } catch (e) { console.error("[gmail-replies]", account.email, e); }
+  }
+  return added;
 }
 
 /** Every mailbox belonging to CRM admins, or to one person when given an id. */

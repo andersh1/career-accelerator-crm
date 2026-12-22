@@ -104,7 +104,7 @@ export default function OrganizationPage() {
             No deals yet. A deal can be seats, a partnership, or simply an event.
           </p>
         ) : org.deals.map((d, i) => (
-          <Link key={d.id} href={`/partnerships/deals`}
+          <Link key={d.id} href={`/partnerships/deals/${d.id}`}
             className={`flex items-center gap-3 px-5 py-3 hover:bg-[#f8f6f1] transition ${i < org.deals.length - 1 ? "border-b border-[#e4e0d6]" : ""}`}>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold truncate" style={{ color: "#14211f" }}>{d.title}</p>

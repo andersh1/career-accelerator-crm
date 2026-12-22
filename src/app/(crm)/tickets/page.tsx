@@ -87,7 +87,7 @@ export default function TicketsPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#949598" }}>Vantage Career Accelerator</p>
           <div className="flex items-center gap-2 mb-0.5">
             <LifeBuoy size={18} style={{ color: "#086c64" }} />
-            <h1 className="text-xl font-display font-semibold" style={{ color: "#14211f" }}>Support Tickets</h1>
+            <h1 className="text-xl font-display font-semibold" style={{ color: "#14211f" }}>Support</h1>
           </div>
           <p className="text-sm" style={{ color: "#949598" }}>Manage and respond to student support requests.</p>
         </div>

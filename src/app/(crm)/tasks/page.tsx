@@ -36,7 +36,7 @@ export default function TasksPage() {
   const [tasks,   setTasks]   = useState<Task[]>([]);
   const [admins,  setAdmins]  = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
-  const [assigneeFilter, setAssigneeFilter] = useState<"all" | "mine" | "unassigned">("all");
+  const [assigneeFilter, setAssigneeFilter] = useState<"all" | "mine" | "unassigned">("mine");
 
   const [logTarget, setLogTarget] = useState<{ taskId: string; leadId: string; name: string } | null>(null);
   const [callNote,  setCallNote]  = useState("");
@@ -404,7 +404,7 @@ export default function TasksPage() {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#949598", letterSpacing: "0.14em" }}>Vantage Career Accelerator</p>
-          <h1 className="font-display font-semibold leading-tight" style={{ fontSize: "1.75rem", color: "#14211f" }}>Tasks</h1>
+          <h1 className="font-display font-semibold leading-tight" style={{ fontSize: "1.75rem", color: "#14211f" }}>Follow-ups</h1>
           <div className="flex items-center gap-2 mt-1.5">
             <p className="text-sm" style={{ color: "#949598" }}>{visibleTasks.length} open task{visibleTasks.length !== 1 ? "s" : ""}</p>
             <div className="flex items-center gap-1 ml-1">

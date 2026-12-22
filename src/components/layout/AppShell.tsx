@@ -3,68 +3,22 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
-import {
-  Kanban, TrendingUp, Settings, LogOut, Menu, X,
-  CheckSquare, Search, Mail, LifeBuoy, LayoutDashboard, Zap,
-  UserRound, UsersRound, GraduationCap, AlertCircle, BookOpen,
-  ExternalLink, Handshake, Trophy, Tag, Share2, Calendar, Sparkles, ChevronRight, ListChecks, Building2, Layers, Rocket } from "lucide-react";
+import { Settings, LogOut, Menu, X, Search, LifeBuoy, ExternalLink, ChevronRight } from "lucide-react";
+import { PLACES, GROUPS } from "@/components/crm/places";
 import GlobalSearch from "@/components/crm/GlobalSearch";
 import NotificationBell from "@/components/crm/NotificationBell";
 import HelpBeacon from "@/components/crm/HelpBeacon";
 
-const baseNav = [
-  { href: "/home",       label: "Home",        icon: LayoutDashboard, adminOnly: false },
-  { href: "/ask",        label: "Ask Claude",  icon: Sparkles,        adminOnly: true  },
-  { href: "/pipeline",   label: "Pipeline",    icon: Kanban,          adminOnly: false },
-  { href: "/students",   label: "Students",    icon: GraduationCap,   adminOnly: false },
-  { href: "/cohorts",   label: "Cohorts",     icon: BookOpen,        adminOnly: false },
-  { href: "/content",    label: "Content",     icon: Layers,          adminOnly: true  },
-  { href: "/leads",      label: "Leads",       icon: UserRound,       adminOnly: false },
-  { href: "/tickets",    label: "Support",     icon: LifeBuoy,        adminOnly: false },
-  { href: "/tasks",      label: "Tasks",       icon: CheckSquare,     adminOnly: false },
-  { href: "/sequences",  label: "Sequences",   icon: Mail,            adminOnly: false },
-  { href: "/blast",      label: "Email Blast", icon: Zap,             adminOnly: false },
-  { href: "/events",            label: "Events",       icon: Calendar,    adminOnly: false },
-  // Placements and the proof library live on the same page, as two tabs.
-  { href: "/outcomes",          label: "Outcomes & Proof", icon: Trophy,  adminOnly: true  },
-  { href: "/analytics",         label: "Analytics",    icon: TrendingUp,  adminOnly: true  },
-  { href: "/promo-codes",       label: "Promo Codes",  icon: Tag,         adminOnly: true  },
-  { href: "/referrals",         label: "Referrals",    icon: Share2,      adminOnly: true  },
-  { href: "/issues",            label: "Tasks",        icon: ListChecks,  adminOnly: true  },
-  { href: "/team",              label: "Team",         icon: UsersRound,  adminOnly: true  },
-  { href: "/automation",        label: "Automation",   icon: Zap,         adminOnly: true  },
-  { href: "/partnerships/organizations", label: "Organizations", icon: Building2, adminOnly: false },
-  { href: "/partnerships/contacts", label: "Contacts", icon: UserRound,   adminOnly: false },
-  { href: "/partnerships/deals",    label: "Deals",    icon: Handshake,   adminOnly: false },
-  // Last because it comes last: who they are, who we know, what we agreed, then
-  // the course page, sign-ups, emails and class. Not called "Schools", because
-  // Organizations is already the list of schools. Admin only: public-facing copy.
-  { href: "/partnerships/launch",   label: "Course Launch", icon: Rocket, adminOnly: true },
-];
-
-const NAV_SECTIONS = [
-  { label: "CRM",          keys: ["/home", "/ask", "/pipeline", "/students", "/cohorts", "/content", "/leads", "/tickets"] },
-  // Second, so it is on screen without scrolling: schools are the business now.
-  { label: "Partnerships", keys: ["/partnerships/organizations", "/partnerships/contacts", "/partnerships/deals", "/partnerships/launch"] },
-  { label: "Outreach",    keys: ["/tasks", "/sequences", "/blast"] },
-  { label: "Growth",      keys: ["/events", "/referrals", "/promo-codes"] },
-  { label: "Admin",       keys: ["/outcomes", "/analytics", "/issues", "/team", "/automation"], adminOnly: true },
-];
-
 /**
- * Partnerships is deliberately NOT in here.
+ * The menu follows the work, in the order it matters now: what needs me, the
+ * schools, the students, what we send. Pages nobody has used yet are under
+ * More, not removed. See components/crm/places for the list itself.
  *
- * Organizations, Deals and Contacts are three primary objects, and a section
- * only auto-expands once you are already on one of its pages — so a collapsed
- * Partnerships could not be discovered by looking. Dan reported on
- * 2026-11-12 that he could not find where deals and organizations lived and
- * assumed he lacked permission; nothing is permission-gated, it was shut.
- *
- * This only sets the FIRST-VISIT default. Anyone who has already opened or
- * closed a section keeps their own choice, which is saved per browser under
- * "crm-nav-collapsed".
+ * Only More starts closed. Dan could not find Deals on 12 Nov 2026 because its
+ * section was shut, so the sections that hold daily work never start that way.
  */
-const DEFAULT_COLLAPSED = ["Growth", "Admin"];
+const DEFAULT_COLLAPSED = ["more"];
+const COLLAPSE_KEY = "crm-menu-closed-v2";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname          = usePathname();
@@ -73,23 +27,23 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState<string[]>(DEFAULT_COLLAPSED);
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("crm-nav-collapsed");
+      const saved = localStorage.getItem(COLLAPSE_KEY);
       if (saved) setCollapsed(JSON.parse(saved));
     } catch {}
   }, []);
   function toggleSection(label: string) {
     setCollapsed(prev => {
       const next = prev.includes(label) ? prev.filter(l => l !== label) : [...prev, label];
-      try { localStorage.setItem("crm-nav-collapsed", JSON.stringify(next)); } catch {}
+      try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(next)); } catch {}
       return next;
     });
   }
   const isAdmin = (session?.user as { crmRole?: string } | undefined)?.crmRole === "ADMIN";
-  const nav = baseNav.filter(item => !item.adminOnly || isAdmin);
+  const nav = PLACES.filter(p => p.group !== undefined && (!p.adminOnly || isAdmin));
 
   function isActive(href: string) {
-    if (href === "/pipeline" || href === "/home" || href === "/team") return pathname === href;
-    return pathname.startsWith(href);
+    const place = PLACES.find(p => p.href === href);
+    return [href, ...(place?.covers ?? [])].some(h => pathname === h || pathname.startsWith(`${h}/`));
   }
 
   const userName  = (session?.user as { name?: string } | undefined)?.name ?? "";
@@ -141,14 +95,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {/* Search trigger */}
       <div className="px-3 pb-3">
         <button
-          onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }))}
+          onClick={() => { setOpen(false); window.dispatchEvent(new Event("crm-search-open")); }}
           className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs"
-          style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.45)" }}
-          onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = "rgba(255,255,255,0.75)"; }}
-          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "rgba(255,255,255,0.45)"; }}
+          style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.8)" }}
+          onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = "#ffffff"; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "rgba(255,255,255,0.8)"; }}
         >
           <Search size={12} />
-          <span className="flex-1 text-left">Search contacts…</span>
+          <span className="flex-1 text-left">Find anything</span>
           <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded" style={{ background: "rgba(255,255,255,0.08)", opacity: 0.7 }}>⌘K</kbd>
         </button>
       </div>
@@ -157,40 +111,28 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {/* SidebarContent renders twice (desktop aside + mobile drawer), so this
           carries a label but no id — a duplicate id would be its own defect. */}
       <nav aria-label="Main" className="flex-1 px-3 py-1 overflow-y-auto scrollbar-thin space-y-2.5">
-        {NAV_SECTIONS.filter(sec => !sec.adminOnly || isAdmin).map(section => {
-          const sectionNav = nav.filter(item => section.keys.includes(item.href));
-          if (!sectionNav.length) return null;
-          const hasActive = sectionNav.some(item => isActive(item.href));
-          const isCollapsed = collapsed.includes(section.label) && !hasActive;
+        {GROUPS.map(group => {
+          const items = nav.filter(p => p.group === group.key);
+          if (!items.length) return null;
+          const shut = !!group.key && collapsed.includes(group.key) && !items.some(p => isActive(p.href));
           return (
-            <div key={section.label}>
-              <button
-                onClick={() => toggleSection(section.label)}
-                className="w-full flex items-center justify-between px-3 mb-1 group"
-                style={{ color: "rgba(255,255,255,0.28)" }}
-              >
-                <span className="text-[9px] font-bold uppercase" style={{ letterSpacing: "0.14em" }}>{section.label}</span>
-                <ChevronRight
-                  size={10}
-                  className={`transition-transform group-hover:opacity-100 ${isCollapsed ? "" : "rotate-90"}`}
-                  style={{ opacity: 0.6 }}
-                />
-              </button>
-              <div className="space-y-0.5" style={isCollapsed ? { display: "none" } : undefined}>
-                {sectionNav.map(({ href, label, icon: Icon }) => {
-                  const active = isActive(href);
-                  return (
-                    <Link
-                      key={href}
-                      href={href}
-                      onClick={() => setOpen(false)}
-                      className={`sidebar-link ${active ? "active" : "inactive"}`}
-                    >
-                      <Icon size={15} className="flex-shrink-0" style={{ opacity: active ? 1 : 0.7 }} />
-                      <span>{label}</span>
-                    </Link>
-                  );
-                })}
+            <div key={group.key || "top"}>
+              {group.label && (
+                <button onClick={() => toggleSection(group.key)} aria-expanded={!shut}
+                  className="w-full flex items-center justify-between px-3 py-1.5 mt-1" style={{ color: "rgba(255,255,255,0.72)" }}>
+                  <span className="text-xs font-semibold">{group.label}</span>
+                  <ChevronRight size={13} className={`transition-transform ${shut ? "" : "rotate-90"}`} aria-hidden="true" />
+                </button>
+              )}
+              <div className="space-y-0.5" style={shut ? { display: "none" } : undefined}>
+                {items.map(({ href, label, does, icon: Icon }) => (
+                  <Link key={href} href={href} title={does} onClick={() => setOpen(false)}
+                    aria-current={isActive(href) ? "page" : undefined}
+                    className={`sidebar-link ${isActive(href) ? "active" : "inactive"}`}>
+                    <Icon size={15} className="flex-shrink-0" style={{ opacity: isActive(href) ? 1 : 0.8 }} />
+                    <span>{label}</span>
+                  </Link>
+                ))}
               </div>
             </div>
           );

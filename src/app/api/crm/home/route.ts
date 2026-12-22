@@ -108,10 +108,11 @@ export async function GET() {
 
     // Cohort fill rates
     prisma.cohort.findMany({
-      where: { isActive: true },
+      // Filling means selling seats, so not finished cohorts and not one client.
+      where: { id: { in: runningIds }, track: { not: "PRIVATE" } },
       select: {
         id: true, name: true, capacity: true,
-        _count: { select: { users: { where: { withdrawnAt: null } } } },
+        _count: { select: { users: { where: { withdrawnAt: null, isTestAccount: false } } } },
       },
       orderBy: { createdAt: "desc" },
       take: 5,
@@ -236,7 +237,7 @@ export async function GET() {
       totalLeads: allLeads,
       enrolled: totalEnrolled,
       lost: totalLost,
-      active: allLeads - totalEnrolled - totalLost,
+      active: await prisma.lead.count({ where: CHASEABLE }),
       overdueCount,
       todayCount,
       staleCount: await prisma.lead.count({ where: { ...CHASEABLE, updatedAt: { lte: staleDate } } }),

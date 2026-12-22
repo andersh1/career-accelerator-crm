@@ -9,11 +9,12 @@ import {
   Users, Zap, AlertTriangle, Activity, ChevronRight,
   DollarSign, Loader2, RefreshCw, Target, BookOpen, Sparkles,
 } from "lucide-react";
+import type { Standing } from "@/lib/relationship";
 import { stageInfo, ACTIVITY_META, STAGES, ACTIVE_STAGES } from "@/components/crm/constants";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface TaskRecord {
-  id: string; title: string; dueAt: string | null; completedAt: string | null;
+  id: string; title: string; dueAt: string | null; completedAt: string | null; assignedTo: string | null;
   lead: { id: string; firstName: string; lastName: string; stage: string; email: string };
 }
 interface LeadSummary {
@@ -113,6 +114,9 @@ export default function HomePage() {
   const searchParams = useSearchParams();
   const [data,    setData]    = useState<HomeData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [whose, setWhose] = useState<"mine" | "all">("mine");
+  const [contacts, setContacts] = useState<{ standing: Standing; next: unknown }[] | null>(null);
+  useEffect(() => { fetch("/api/crm/relationships").then(r => (r.ok ? r.json() : null)).then(setContacts).catch(() => {}); }, []);
   const [completing, setCompleting] = useState<string | null>(null);
   const [showDeniedBanner, setShowDeniedBanner] = useState(false);
   const [mySessions, setMySessions] = useState<{
@@ -220,9 +224,11 @@ export default function HomePage() {
 
   if (!data) return null;
 
-  const { tasks, newApplications, hotLeads, staleLeads, recentActivity, pipeline, cohortFill, lostReasons, deniedReasons, lmsActivity, summary } = data;
+  const { tasks: allTasks, newApplications, hotLeads, staleLeads, recentActivity, pipeline, cohortFill, lostReasons, deniedReasons, lmsActivity, summary } = data;
   const startOfToday    = new Date(new Date().toDateString());
   const startOfTomorrow = new Date(startOfToday.getTime() + 86400000);
+  const myEmail = (session?.user?.email ?? "").toLowerCase();
+  const tasks = whose === "mine" ? allTasks.filter(t => (t.assignedTo ?? "").toLowerCase() === myEmail) : allTasks;
   const overdueTasks = tasks.filter(t => t.dueAt && new Date(t.dueAt) < startOfToday);
   const todayTasks   = tasks.filter(t => {
     if (!t.dueAt) return false;
@@ -230,7 +236,6 @@ export default function HomePage() {
     return d >= startOfToday && d < startOfTomorrow;
   });
 
-  const totalPipelineValue = Object.values(pipeline).reduce((s, v) => s + v.value, 0);
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6 animate-fade-up">
@@ -258,19 +263,17 @@ export default function HomePage() {
       {/* ── KPI strip ── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: "Active Leads",  value: summary.active,      icon: <Users size={14} style={{ color: "#086c64" }} />,    href: "/pipeline" },
-          { label: "Overdue Tasks", value: summary.overdueCount, icon: <AlertCircle size={14} className="text-red-400" />, href: "/tasks",  alert: summary.overdueCount > 0 },
-          { label: "Stale (14d+)", value: summary.staleCount,   icon: <Clock size={14} className="text-amber-400" />,   href: "/leads",   alert: summary.staleCount > 0 },
-          { label: "Pipeline $",   value: fmt$(totalPipelineValue) ?? "$0",
-            icon: <DollarSign size={14} style={{ color: "#086c64" }} />, href: "/pipeline", raw: true },
+          { label: "Your late follow-ups", value: allTasks.filter(t => (t.assignedTo ?? "").toLowerCase() === myEmail && t.dueAt && new Date(t.dueAt) < startOfToday).length, icon: null, href: "/tasks", alert: false },
+          { label: "Contacts waiting on us", value: contacts ? contacts.filter(c => c.standing === "YOUR_TURN").length : "\u2013", icon: null, href: "/partnerships/contacts", alert: false },
+          { label: "Contacts with nothing planned", value: contacts ? contacts.filter(c => !c.next && c.standing !== "NEW").length : "\u2013", icon: null, href: "/partnerships/contacts", alert: false },
+          { label: "Applicants deciding", value: summary.active, icon: null, href: "/pipeline", alert: false },
         ].map(kpi => (
           <Link key={kpi.label} href={kpi.href}
             className={`rounded-2xl border p-4 hover:shadow-md transition group ${kpi.alert ? "bg-red-50 border-red-200" : "card"}`}>
-            <div className="flex items-center gap-1.5 mb-1">{kpi.icon}</div>
             <p className={`text-xl font-extrabold ${kpi.alert ? "text-red-700" : ""}`} style={kpi.alert ? undefined : { color: "#14211f" }}>
-              {kpi.raw ? kpi.value : kpi.value}
+              {kpi.value}
             </p>
-            <p className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: "#949598" }}>{kpi.label}</p>
+            <p className="text-sm" style={{ color: "#5a6663" }}>{kpi.label}</p>
           </Link>
         ))}
       </div>
@@ -377,13 +380,19 @@ export default function HomePage() {
           <div className="card overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-[#e4e0d6]">
               <h2 className="font-bold flex items-center gap-2" style={{ color: "#14211f" }}>
-                <CheckCircle2 size={15} style={{ color: "#086c64" }} /> Today&apos;s Focus
+                <CheckCircle2 size={15} style={{ color: "#086c64" }} /> Follow-ups due
                 {tasks.length > 0 && (
                   <span className="ml-1 text-xs font-bold px-2 py-0.5 rounded-full" style={{ background: "#edf5f4", color: "#086c64" }}>{tasks.length}</span>
                 )}
               </h2>
-              <Link href="/tasks" className="text-xs transition flex items-center gap-0.5" style={{ color: "#949598" }}>
-                All tasks <ChevronRight size={11} />
+              <span className="ml-auto mr-4 inline-flex rounded-lg p-0.5" style={{ background: "#f1efe8" }}>
+                {(["mine", "all"] as const).map(w => (
+                  <button key={w} onClick={() => setWhose(w)} aria-pressed={whose === w} className="px-3 py-1 rounded-md text-xs font-semibold"
+                    style={whose === w ? { background: "#fff", color: "#086c64" } : { color: "#5a6663" }}>{w === "mine" ? "Mine" : "Everyone"}</button>
+                ))}
+              </span>
+              <Link href="/tasks" className="text-xs transition flex items-center gap-0.5" style={{ color: "#5a6663" }}>
+                All follow-ups <ChevronRight size={11} />
               </Link>
             </div>
 
@@ -391,7 +400,7 @@ export default function HomePage() {
               <div className="px-5 py-8 text-center">
                 <p className="text-2xl mb-2">✅</p>
                 <p className="font-semibold" style={{ color: "#5a6663" }}>All clear!</p>
-                <p className="text-sm" style={{ color: "#949598" }}>No overdue or due-today tasks.</p>
+                <p className="text-sm" style={{ color: "#949598" }}>Nothing of yours is due today or late.</p>
               </div>
             ) : (
               <div className="divide-y divide-[#e4e0d6]">
@@ -434,7 +443,7 @@ export default function HomePage() {
           </div>
 
           {/* Hot leads */}
-          <div className="card overflow-hidden">
+          {hotLeads.length > 0 && <div className="card overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-[#e4e0d6]">
               <h2 className="font-bold flex items-center gap-2" style={{ color: "#14211f" }}>
                 <Zap size={15} className="text-amber-400" /> Hot Leads
@@ -471,7 +480,7 @@ export default function HomePage() {
                 ))}
               </div>
             )}
-          </div>
+          </div>}
 
           {/* Stale leads */}
           {staleLeads.length > 0 && (
@@ -549,7 +558,7 @@ export default function HomePage() {
           <div className="card p-5">
             <Link href="/pipeline" className="flex items-center gap-2 mb-4 group">
               <TrendingUp size={15} style={{ color: "#086c64" }} />
-              <h2 className="font-bold group-hover:underline" style={{ color: "#14211f" }}>Pipeline</h2>
+              <h2 className="font-bold group-hover:underline" style={{ color: "#14211f" }}>Applicants</h2>
               <ChevronRight size={13} className="ml-auto opacity-0 group-hover:opacity-100 transition" style={{ color: "#949598" }} />
             </Link>
             <div className="space-y-3">

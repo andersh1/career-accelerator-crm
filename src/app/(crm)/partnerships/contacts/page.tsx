@@ -1,223 +1,154 @@
 "use client";
-
-import { useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
-import { Plus, Search, Loader2, Building2, Mail, Phone, UserRound } from "lucide-react";
+/**
+ * CONTACTS, by whose turn it is.
+ *
+ * Dan, 23 Oct 2026: he wanted "an active view of contacts etc. so it's clear
+ * what it is". The old page was an address book: names, emails and "3
+ * activities". This one answers what he opens it to find out: who is waiting on
+ * us, who we are waiting on, and who has nothing planned. Nobody has to drag
+ * anyone anywhere; see lib/relationship for how it is worked out.
+ */
+import { useEffect, useMemo, useState, useCallback } from "react";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
+import { Plus, Search, Loader2 } from "lucide-react";
 import ContactForm from "@/components/crm/ContactForm";
-import { CONTACT_LABELS, contactLabel } from "@/components/crm/constants";
+import { CONTACT_LABELS } from "@/components/crm/constants";
+import { STANDINGS, type Standing } from "@/lib/relationship";
 
 interface Contact {
-  id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string | null;
-  company: string | null;
-  jobTitle: string | null;
-  source: string | null;
-  assignedTo: string | null;
-  tags: string[];
-  createdAt: string;
-  _count: { activities: number };
+  id: string; firstName: string; lastName: string; email: string; company: string | null; jobTitle: string | null;
+  tags: string[]; assignedTo: string | null; organization: { id: string; name: string } | null;
+  standing: Standing; days: number | null; lastLine: string | null; lastAt: string | null;
+  next: { id: string; title: string; dueAt: string | null } | null;
+}
+
+const INK = "#14211f", MUTED = "#5a6663", TEAL = "#086c64", LINE = "#e4e0d6";
+const day = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const firstNameOf = (email: string) => { const n = email.split("@")[0]; return n.charAt(0).toUpperCase() + n.slice(1); };
+
+function Next({ c }: { c: Contact }) {
+  if (!c.next) return <span style={{ color: MUTED }}>{c.standing === "NEW" ? "" : "Nothing planned"}</span>;
+  const late = !!c.next.dueAt && new Date(c.next.dueAt) < new Date(new Date().toDateString());
+  return (
+    <span className="line-clamp-2" style={{ color: late ? "#b45309" : INK }} title={c.next.title}>
+      {c.next.dueAt ? <strong className="font-semibold">{late ? "Late, " : ""}{day(c.next.dueAt)}: </strong> : null}{c.next.title}
+    </span>
+  );
 }
 
 export default function ContactsPage() {
-  const router = useRouter();
+  const { data: session } = useSession();
+  const me = (session?.user?.email ?? "").toLowerCase();
   const [contacts, setContacts] = useState<Contact[]>([]);
-  const [loading, setLoading]   = useState(true);
-  const [search, setSearch]     = useState("");
-  // Dan: "so I could just search on discovery calls" — filtering by what
-  // someone IS to us is the whole point of labelling them.
-  const [label, setLabel]       = useState("");
+  const [state, setState]   = useState<"loading" | "ready" | "failed">("loading");
+  const [search, setSearch] = useState("");
+  const [label, setLabel]   = useState("");
+  const [owner, setOwner]   = useState<string>("");
+  const [only, setOnly]     = useState<Standing | "">("");
   const [showForm, setShowForm] = useState(false);
 
   const load = useCallback(async () => {
-    // Partners belong here alongside contacts — they are relationships, not
-    // candidates. Before this they appeared in neither place: excluded from
-    // Partnerships by this filter, and sitting in the candidate pipeline.
-    const qs = new URLSearchParams({ leadType: "CONTACT,PARTNER", all: "true" });
-    if (search.trim()) qs.set("q", search.trim());
-    const res = await fetch(`/api/crm/leads?${qs}`);
-    if (res.ok) {
-      const data = await res.json();
-      setContacts(Array.isArray(data) ? data : (data.leads ?? []));
-    }
-    setLoading(false);
-  }, [search]);
-
+    try {
+      const res = await fetch("/api/crm/relationships");
+      if (!res.ok) throw new Error();
+      setContacts(await res.json()); setState("ready");
+    } catch { setState(s => (s === "ready" ? s : "failed")); }
+  }, []);
   useEffect(() => {
-    setLoading(true);
-    const t = setTimeout(load, 300);
-    return () => clearTimeout(t);
+    load();
+    const t = setInterval(() => { if (!document.hidden) load(); }, 60_000);
+    return () => clearInterval(t);
   }, [load]);
 
-  // Background refresh every 30s
-  useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | null = null;
-    function start() { if (!timer) timer = setInterval(load, 30_000); }
-    function stop()  { if (timer) { clearInterval(timer); timer = null; } }
-    function onVisibility() { document.hidden ? stop() : start(); }
-    start();
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => { stop(); document.removeEventListener("visibilitychange", onVisibility); };
-  }, [load]);
+  const owners = useMemo(() => Array.from(new Set(contacts.map(c => c.assignedTo).filter((x): x is string => !!x))).sort(), [contacts]);
+  const matching = useMemo(() => {
+    const terms = search.toLowerCase().split(/\s+/).filter(Boolean);
+    return contacts.filter(c => {
+      const hay = `${c.firstName} ${c.lastName} ${c.email} ${c.company ?? ""} ${c.organization?.name ?? ""} ${c.jobTitle ?? ""}`.toLowerCase();
+      return terms.every(t => hay.includes(t)) && (!label || c.tags.includes(label))
+        && (!owner || (owner === "none" ? !c.assignedTo : c.assignedTo === owner));
+    });
+  }, [contacts, search, label, owner]);
+
+  const groups = STANDINGS.map(s => ({
+    ...s,
+    people: matching.filter(c => c.standing === s.key)
+      // Longest wait first; it is the one most likely to be forgotten.
+      .sort((a, b) => (b.days ?? 0) - (a.days ?? 0) || a.lastName.localeCompare(b.lastName)),
+  }));
+  const shown = groups.filter(g => g.people.length && (!only || g.key === only));
+  const select = "text-sm rounded-xl px-3 bg-white min-h-[42px]";
 
   return (
-    <div className="p-6 max-w-5xl mx-auto animate-fade-up">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6 gap-3">
+    <div className="p-6 max-w-6xl mx-auto animate-fade-up">
+      <div className="flex items-start justify-between gap-3 mb-5">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#949598" }}>Partnerships</p>
-          <h1 className="text-xl sm:text-2xl font-display font-semibold flex items-center gap-2" style={{ color: "#14211f" }}>
-            <UserRound size={22} style={{ color: "#086c64" }} /> Contacts
-          </h1>
-          <p className="text-xs sm:text-sm mt-0.5" style={{ color: "#949598" }}>
-            University reps, firm partners, and relationship contacts — not in the lead pipeline
-          </p>
+          <h1 className="text-2xl font-display font-semibold" style={{ color: INK }}>Contacts</h1>
+          <p className="text-sm mt-0.5" style={{ color: MUTED }}>Deans, partners and referrers, sorted by whose turn it is.</p>
         </div>
-        <button
-          onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 text-white text-sm font-semibold px-4 py-2 rounded-xl transition shadow-sm flex-shrink-0"
-          style={{ background: "#086c64" }}
-        >
-          <Plus size={15} /> Add Contact
+        <button onClick={() => setShowForm(true)} className="flex items-center gap-2 text-white text-sm font-semibold px-4 min-h-[42px] rounded-xl flex-shrink-0" style={{ background: TEAL }}>
+          <Plus size={15} /> Add contact
         </button>
       </div>
 
-      {/* Search */}
-      <div className="relative mb-5">
-        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "#c9c4b8" }} />
-        <input
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="Search by name, email, or organization…"
-          className="w-full pl-9 pr-4 py-2.5 border border-[#e4e0d6] rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#086c64]/40"
-          style={{ color: "#14211f" }}
-        />
-      </div>
-      {/* Filter by what they are to us */}
-      <div className="flex items-center gap-2 flex-wrap mb-4">
-        <button onClick={() => setLabel("")}
-          className="text-[11px] font-bold px-2.5 py-1 rounded-lg transition"
-          style={label === "" ? { background: "#086c64", color: "#fff" } : { background: "#f1efe8", color: "#949598" }}>
-          Everyone
-        </button>
-        {CONTACT_LABELS.map(l => {
-          const n = contacts.filter(c => (c.tags ?? []).includes(l.key)).length;
-          return (
-            <button key={l.key} onClick={() => setLabel(label === l.key ? "" : l.key)} title={l.hint}
-              className="text-[11px] font-bold px-2.5 py-1 rounded-lg transition"
-              style={label === l.key ? { background: "#086c64", color: "#fff" } : { background: "#f1efe8", color: "#949598" }}>
-              {l.label} <span className="opacity-60 tabular-nums">{n}</span>
-            </button>
-          );
-        })}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 mb-4">
+        {groups.map(g => (
+          <button key={g.key} onClick={() => setOnly(only === g.key ? "" : g.key)} aria-pressed={only === g.key} title={g.hint}
+            className="text-left rounded-xl px-4 py-3 bg-white" style={{ border: `1px solid ${only === g.key ? TEAL : LINE}`, boxShadow: only === g.key ? `inset 0 0 0 1px ${TEAL}` : "none" }}>
+            <span className="block text-2xl font-semibold tabular-nums" style={{ color: g.key === "YOUR_TURN" && g.people.length ? "#b45309" : INK }}>{g.people.length}</span>
+            <span className="block text-sm" style={{ color: MUTED }}>{g.label}</span>
+          </button>
+        ))}
       </div>
 
+      <div className="flex gap-2.5 flex-wrap mb-6">
+        <label className="relative flex-1 min-w-[220px]">
+          <span className="sr-only">Search contacts</span>
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: MUTED }} />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Name, school or title"
+            className="w-full pl-9 pr-3 rounded-xl text-sm bg-white min-h-[42px]" style={{ border: `1px solid ${LINE}`, color: INK }} />
+        </label>
+        <select aria-label="Whose contacts" value={owner} onChange={e => setOwner(e.target.value)} className={select} style={{ border: `1px solid ${LINE}`, color: INK }}>
+          <option value="">Everyone&apos;s</option>
+          {owners.map(o => <option key={o} value={o}>{o.toLowerCase() === me ? "Mine" : `${firstNameOf(o)}'s`}</option>)}
+          <option value="none">No owner</option>
+        </select>
+        <select aria-label="What they are to us" value={label} onChange={e => setLabel(e.target.value)} className={select} style={{ border: `1px solid ${LINE}`, color: INK }}>
+          <option value="">Any relationship</option>
+          {CONTACT_LABELS.map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
+        </select>
+      </div>
 
-      {/* List */}
-      {loading ? (
-        <div className="flex items-center justify-center py-24">
-          <Loader2 size={28} className="animate-spin" style={{ color: "#c9c4b8" }} />
-        </div>
-      ) : contacts.length === 0 ? (
-        <div className="text-center py-24">
-          <UserRound size={40} className="mx-auto mb-3" style={{ color: "#e4e0d6" }} />
-          <p className="text-sm font-semibold mb-1" style={{ color: "#949598" }}>
-            {search ? "No contacts match your search" : "No contacts yet"}
-          </p>
-          <p className="text-xs" style={{ color: "#c9c4b8" }}>
-            {search ? "Try a different name or email" : "Add a university rep, firm partner, or other relationship contact"}
-          </p>
-          {!search && (
-            <button
-              onClick={() => setShowForm(true)}
-              className="mt-4 text-sm font-semibold px-4 py-2 rounded-xl text-white transition"
-              style={{ background: "#086c64" }}
-            >
-              Add your first contact
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="bg-white border border-[#e4e0d6] rounded-3xl overflow-hidden">
-          {contacts.filter(c => !label || (c.tags ?? []).includes(label)).map((c, i) => (
-            <button
-              key={c.id}
-              onClick={() => router.push(`/leads/${c.id}`)}
-              className={`w-full text-left flex items-center gap-4 px-5 py-4 hover:bg-[#f8f6f1] transition ${
-                i < contacts.length - 1 ? "border-b border-[#e4e0d6]" : ""
-              }`}
-            >
-              {/* Avatar */}
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 font-bold text-sm"
-                style={{ background: "#edf5f4", color: "#086c64" }}
-              >
-                {c.firstName[0]}{c.lastName[0]}
-              </div>
-
-              {/* Name + org */}
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold" style={{ color: "#14211f" }}>
-                  {c.firstName} {c.lastName}
-                </p>
-                {(c.jobTitle || c.company) && (
-                  <p className="text-xs truncate flex items-center gap-1 mt-0.5" style={{ color: "#949598" }}>
-                    {c.jobTitle && <span>{c.jobTitle}</span>}
-                    {c.jobTitle && c.company && <span>·</span>}
-                    {c.company && (
-                      <span className="flex items-center gap-0.5">
-                        <Building2 size={10} /> {c.company}
-                      </span>
-                    )}
-                  </p>
-                )}
-                {(c.tags ?? []).length > 0 && (
-                  <div className="flex flex-wrap gap-1 mt-1.5">
-                    {(c.tags ?? []).map(t => {
-                      const l = contactLabel(t);
-                      return (
-                        <span key={t} className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${l.color}`}>
-                          {l.label}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Contact info */}
-              <div className="hidden sm:flex flex-col items-end gap-1 flex-shrink-0">
-                <p className="text-xs flex items-center gap-1" style={{ color: "#5a6663" }}>
-                  <Mail size={11} /> {c.email}
-                </p>
-                {c.phone && (
-                  <p className="text-xs flex items-center gap-1" style={{ color: "#949598" }}>
-                    <Phone size={11} /> {c.phone}
-                  </p>
-                )}
-              </div>
-
-              {/* Activity count */}
-              {c._count.activities > 0 && (
-                <div className="hidden md:flex flex-col items-end flex-shrink-0 ml-4">
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: "#f8f6f1", color: "#949598" }}>
-                    {c._count.activities} activit{c._count.activities !== 1 ? "ies" : "y"}
+      {state === "loading" ? <div className="flex justify-center py-20"><Loader2 size={24} className="animate-spin" style={{ color: MUTED }} /></div>
+        : state === "failed" ? <p className="py-16 text-center text-sm" style={{ color: MUTED }}>Contacts did not load. <button onClick={load} className="font-semibold underline" style={{ color: TEAL }}>Try again</button></p>
+        : !shown.length ? <p className="py-16 text-center text-sm" style={{ color: MUTED }}>{contacts.length ? "Nobody matches that." : "No contacts yet. Add the first one above."}</p>
+        : shown.map(g => (
+          <section key={g.key} className="mb-8" aria-labelledby={`g-${g.key}`}>
+            <h2 id={`g-${g.key}`} className="text-base font-semibold" style={{ color: INK }}>{g.label} <span className="font-normal" style={{ color: MUTED }}>{g.people.length}</span></h2>
+            <p className="text-sm mb-2" style={{ color: MUTED }}>{g.hint}</p>
+            <div className="bg-white rounded-xl overflow-hidden" style={{ border: `1px solid ${LINE}` }}>
+              {g.people.map((c, i) => (
+                <Link key={c.id} href={`/leads/${c.id}`} className="grid gap-x-5 gap-y-1 px-4 py-3 hover:bg-[#f8f6f1] md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_64px]"
+                  style={{ borderTop: i ? `1px solid ${LINE}` : "none" }}>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold truncate" style={{ color: INK }}>{c.firstName} {c.lastName}</span>
+                    <span className="block text-sm truncate" style={{ color: MUTED }}>{c.organization?.name ?? c.company ?? c.email}</span>
+                    {c.jobTitle && <span className="block text-xs truncate" style={{ color: MUTED }} title={c.jobTitle}>{c.jobTitle}</span>}
                   </span>
-                </div>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
+                  <span className="min-w-0 text-sm">
+                    {c.lastAt && <span className="block" style={{ color: c.standing === "WAITING" && (c.days ?? 0) >= 7 ? "#b45309" : INK }}>{c.days === 0 ? "Today" : c.days === 1 ? "Yesterday" : `${c.days} days ago`}</span>}
+                    <span className="line-clamp-2" style={{ color: MUTED }}>{c.lastLine ?? "Nothing sent or logged yet"}</span>
+                  </span>
+                  <span className="min-w-0 text-sm"><Next c={c} /></span>
+                  <span className="text-xs md:text-right" style={{ color: MUTED }}>{c.assignedTo ? firstNameOf(c.assignedTo) : "No owner"}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ))}
 
-      {showForm && (
-        <ContactForm
-          onClose={() => setShowForm(false)}
-          onSaved={() => { setShowForm(false); load(); }}
-        />
-      )}
+      {showForm && <ContactForm onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); load(); }} />}
     </div>
   );
 }

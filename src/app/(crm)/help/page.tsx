@@ -120,8 +120,10 @@ const sections: Section[] = [
     title: "Global Search",
     color: "text-slate-600 bg-slate-100",
     items: [
-      { title: "⌘K search", desc: "Press ⌘K (Mac) or Ctrl+K (Windows) from anywhere in the CRM to open a spotlight-style search across all leads by name, email, or company." },
+      { title: "⌘K search", desc: "Press ⌘K (Mac) or Ctrl+K (Windows), or click \"Find anything\" at the top of the menu. It finds people, organizations, deals, cohorts, pages, and how to do common things. Not sure what something is called? Type what you want to do, like \"recording\" or \"notes\"." },
       { title: "Inline filter search", desc: "Use the search bar on the Contacts page to filter the current list in real time." },
+      { title: "Whose turn it is", desc: "Contacts sorts everyone by where things stand: Your turn (they wrote last), Waiting on them (we wrote last, no reply), In conversation, Gone quiet (30 days or more), and Nothing logged. It works this out from the emails, calls and notes on each record, so there is nothing to drag or update. LinkedIn messages count once they are logged as a note, for example by telling Claude." },
+      { title: "Where did a page go?", desc: "The menu follows the work: what needs you, schools and partners, students, then course and email. Pipeline is now Applicants, with Leads as its List tab. Tasks is Follow-ups. Email Blast is Send an email. Automation is Automatic emails. Analytics, Support, Events, Sequences, Referrals, Promo codes, Product requests and Team are under More." },
     ],
   },
   {
@@ -163,7 +165,7 @@ const sections: Section[] = [
     color: "text-teal-600 bg-teal-50",
     items: [
       { title: "Personal task list", desc: "Create tasks for yourself or assign to team members. Each task can link to a specific lead for context." },
-      { title: "Due dates", desc: "Overdue tasks show a red indicator. Tasks due today, or up to a week late, are in the morning brief email when they are assigned to Dan or Caleb. Later than that they wait on this page, with a reminder on Mondays, because a follow-up that old needs a new date or closing." },
+      { title: "Due dates", desc: "Overdue tasks show a red indicator. Tasks due today, or up to a week late, are in the morning brief email of whoever they are assigned to. Later than that they wait on this page, with a reminder on Mondays, because a follow-up that old needs a new date or closing." },
     ],
   },
   {

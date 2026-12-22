@@ -62,7 +62,7 @@ export default function BlastPage() {
     <div className="max-w-3xl mx-auto p-6 space-y-6 animate-fade-up">
       <div>
         <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#949598" }}>Vantage Career Accelerator</p>
-        <h1 className="text-2xl font-display font-semibold" style={{ color: "#14211f" }}>Email Blast</h1>
+        <h1 className="text-2xl font-display font-semibold" style={{ color: "#14211f" }}>Send an email</h1>
         <p className="text-sm mt-1" style={{ color: "#949598" }}>Send a one-off email to a filtered segment of leads. Enrolled and lost leads are excluded by default.</p>
       </div>
 

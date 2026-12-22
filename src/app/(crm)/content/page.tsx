@@ -165,7 +165,7 @@ export default function ContentVersionsPage() {
         <div className="flex items-start justify-between gap-3 mb-1">
           <div>
             <h1 className="font-display font-semibold flex items-center gap-2" style={{ fontSize: "1.6rem", color: "#14211f" }}>
-              <Layers size={20} style={{ color: "#086c64" }} /> Content versions
+              <Layers size={20} style={{ color: "#086c64" }} /> Course content
             </h1>
             <p className="text-sm mt-1" style={{ color: "#5a6663" }}>
               A version is a package of module content. Cohorts enrol into one, and many cohorts can share it.

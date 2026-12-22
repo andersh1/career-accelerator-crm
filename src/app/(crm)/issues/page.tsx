@@ -645,7 +645,7 @@ export default function IssuesPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#949598" }}>Vantage Career Accelerator</p>
           <div className="flex items-center gap-2 mb-1">
             <ListChecks size={18} style={{ color: "#086c64" }} />
-            <h1 className="text-xl font-display font-semibold" style={{ color: "#14211f" }}>Tasks</h1>
+            <h1 className="text-xl font-display font-semibold" style={{ color: "#14211f" }}>Product requests</h1>
             {urgent > 0 && (
               <span className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-600 border border-red-200">
                 <AlertTriangle size={9} /> {urgent} urgent

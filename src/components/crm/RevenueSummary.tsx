@@ -34,6 +34,9 @@ export default function RevenueSummary() {
     ? Math.round((data.totalCollected / data.enrolledValue) * 100)
     : 0;
 
+  // Three zeros say nothing. This appears once there is money to show.
+  if (!data.pipelineValue && !data.enrolledValue && !data.totalCollected) return null;
+
   return (
     <div className="flex gap-3 mt-4 flex-wrap">
       <div className="flex items-center gap-2.5 bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-sm min-w-0">
