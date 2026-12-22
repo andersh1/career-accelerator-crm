@@ -27,6 +27,7 @@ export const GROUPS = [
   { key: "partners", label: "Schools and partners" },
   { key: "students", label: "Students" },
   { key: "sending",  label: "Course and email" },
+  { key: "growth",   label: "Growth" },
   { key: "more",     label: "More" },
 ] as const;
 
@@ -51,10 +52,10 @@ export const PLACES: Place[] = [
 
   { group: "more", href: "/analytics",   label: "Analytics",      does: "Numbers over time", icon: TrendingUp, adminOnly: true, words: "reports charts metrics conversion lost reasons" },
   { group: "more", href: "/tickets",     label: "Support",        does: "Help requests from students", icon: LifeBuoy, words: "tickets issues help desk" },
-  { group: "more", href: "/events",      label: "Events",         does: "Info sessions and sign-ups", icon: Calendar, words: "info session webinar registration" },
-  { group: "more", href: "/sequences",   label: "Sequences",      does: "A series of emails to one person", icon: Mail, words: "drip campaign follow up series" },
-  { group: "more", href: "/referrals",   label: "Referrals",      does: "Who referred whom", icon: Share2, adminOnly: true, words: "refer a friend codes" },
-  { group: "more", href: "/promo-codes", label: "Promo codes",    does: "Discount codes", icon: Tag, adminOnly: true, words: "coupon discount" },
+  { group: "growth", href: "/events",      label: "Events",         does: "Info sessions and sign-ups", icon: Calendar, words: "info session webinar registration" },
+  { group: "growth", href: "/sequences",   label: "Sequences",      does: "A series of emails to one person", icon: Mail, words: "drip campaign follow up series" },
+  { group: "growth", href: "/referrals",   label: "Referrals",      does: "Who referred whom", icon: Share2, adminOnly: true, words: "refer a friend codes" },
+  { group: "growth", href: "/promo-codes", label: "Promo codes",    does: "Discount codes", icon: Tag, adminOnly: true, words: "coupon discount" },
   { group: "more", href: "/issues",      label: "Product requests", does: "Bugs and ideas for the LMS and CRM", icon: ListChecks, adminOnly: true, words: "bugs features build board tasks" },
   { group: "more", href: "/team",        label: "Team",           does: "Who can sign in, and what they can see", icon: UsersRound, adminOnly: true, words: "users access permissions invite admin" },
 

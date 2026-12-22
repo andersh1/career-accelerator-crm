@@ -123,7 +123,7 @@ const sections: Section[] = [
       { title: "⌘K search", desc: "Press ⌘K (Mac) or Ctrl+K (Windows), or click \"Find anything\" at the top of the menu. It finds people, organizations, deals, cohorts, pages, and how to do common things. Not sure what something is called? Type what you want to do, like \"recording\" or \"notes\"." },
       { title: "Inline filter search", desc: "Use the search bar on the Contacts page to filter the current list in real time." },
       { title: "Whose turn it is", desc: "Contacts sorts everyone by where things stand: Your turn (they wrote last), Waiting on them (we wrote last, no reply), In conversation, Gone quiet (30 days or more), and Nothing logged. It works this out from the emails, calls and notes on each record, so there is nothing to drag or update. LinkedIn messages count once they are logged as a note, for example by telling Claude." },
-      { title: "Where did a page go?", desc: "The menu follows the work: what needs you, schools and partners, students, then course and email. Pipeline is now Applicants, with Leads as its List tab. Tasks is Follow-ups. Email Blast is Send an email. Automation is Automatic emails. Analytics, Support, Events, Sequences, Referrals, Promo codes, Product requests and Team are under More." },
+      { title: "Where did a page go?", desc: "The menu follows the work: what needs you, schools and partners, students, then course and email. Pipeline is now Applicants, with Leads as its List tab. Tasks is Follow-ups. Email Blast is Send an email. Automation is Automatic emails. Events, Sequences, Referrals and Promo codes are under Growth. Analytics, Support, Product requests and Team are under More." },
     ],
   },
   {

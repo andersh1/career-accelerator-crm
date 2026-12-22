@@ -11,8 +11,8 @@ import HelpBeacon from "@/components/crm/HelpBeacon";
 
 /**
  * The menu follows the work, in the order it matters now: what needs me, the
- * schools, the students, what we send. Pages nobody has used yet are under
- * More, not removed. See components/crm/places for the list itself.
+ * schools, the students, what we send, and growth. Occasional pages are under
+ * More. See components/crm/places for the list itself.
  *
  * Only More starts closed. Dan could not find Deals on 12 Nov 2026 because its
  * section was shut, so the sections that hold daily work never start that way.
