@@ -54,19 +54,19 @@ const SECTIONS: Section[] = [
     articles: [
       {
         title: "What does the Home dashboard show?",
-        body:  "Home is your daily command center. At a glance you see four KPI cards (Active Leads, Overdue Tasks, Stale 14d+, Pipeline $), then Today's Focus tasks, Hot Leads in the pipeline, Needs Attention contacts (not touched in 14+ days), a Pipeline snapshot, Cohort Fill bars, and a Recent Activity feed.\n\nEvery widget is clickable — tap any card or section header to jump straight to that part of the CRM.",
+        body:  "Home starts with what needs you: your late follow-ups, contacts waiting on us, contacts with nothing planned, and applicants still deciding. Below that are Today's Brief, the follow-ups due (yours first, switch to Everyone to see the team's), applicants going quiet, and recent activity.\n\nEvery card is clickable.",
       },
       {
-        title: "What are the four KPI cards?",
-        body:  "Active Leads — contacts currently in the pipeline (Lead, Contacted, Qualified, or Proposal stage). Click to go to Contacts.\n\nOverdue Tasks — tasks whose due date has passed. Highlighted red when > 0. Click to go to Tasks.\n\nStale (14d+) — contacts you haven't touched in 14 or more days. Click to go to Contacts.\n\nPipeline $ — total estimated deal value across all active pipeline stages. Click to go to Pipeline.",
+        title: "What are the four numbers at the top?",
+        body:  "Your late follow-ups: tasks assigned to you whose date has passed.\n\nContacts waiting on us: people at schools and partners who wrote last.\n\nContacts with nothing planned: people we have been in touch with and have no next follow-up for.\n\nApplicants deciding: people still choosing whether to join. Graduates, withdrawn and declined people are not counted.",
       },
       {
-        title: "What is Today's Focus?",
-        body:  "A prioritized list of tasks that are overdue or due today, sorted so overdue items appear first with a red badge. Click the circle on the left to mark a task complete — it disappears instantly. Click the contact name to open their record.",
+        title: "What is Follow-ups due?",
+        body:  "Follow-ups that are late or due today, late ones first. It shows yours; switch to Everyone for the team's. Click the circle to mark one done. Click the name to open the person.",
       },
       {
-        title: "What is the Needs Attention section?",
-        body:  "Contacts who have been in the pipeline but haven't had any activity logged in 14 or more days. The amber card is a prompt to reach back out. Click any row to open that contact's record and log a note or send an email.",
+        title: "What is Applicants going quiet?",
+        body:  "People still deciding whether to join, with no contact for two weeks and nothing planned. Settle each one right there: Follow up this week adds a task for you in three days, and Keep in touch takes them out of the open applicants without losing anything. When nobody is going quiet, the card is not shown.",
       },
       {
         title: "What is the LMS Activity section?",
@@ -75,7 +75,7 @@ const SECTIONS: Section[] = [
     ],
   },
   {
-    label: "Pipeline",
+    label: "Applicants",
     icon: <Kanban size={14} />,
     articles: [
       {
@@ -501,7 +501,7 @@ const SECTIONS: Section[] = [
 export default function HelpBeacon() {
   const [open,           setOpen]           = useState(false);
   const [search,         setSearch]         = useState("");
-  const [expandedSection, setExpandedSection] = useState<string | null>("Pipeline");
+  const [expandedSection, setExpandedSection] = useState<string | null>("Applicants");
   const [expandedArticle, setExpandedArticle] = useState<string | null>(null);
 
   const filtered = useMemo(() => {

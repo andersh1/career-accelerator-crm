@@ -13,6 +13,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { recordGmailSyncRun } from "@/lib/gmail-health";
 import { syncableAccounts, syncAccounts } from "@/lib/gmail-sync";
 
+// Several mailboxes, one message at a time. The default limit is too short.
+export const maxDuration = 300;
+
 // Fail closed, like the other five crons. This used to `return true` when
 // CRON_SECRET was unset, so a missing or renamed variable would have taken the
 // other five crons quiet and made this one — the one that pulls a Google

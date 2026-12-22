@@ -160,7 +160,7 @@ export async function syncGmailAccount(
   }
 
   // Before the early return below: a day with nothing sent can still have replies.
-  const replies = await repliesOn() ? await syncReplies(account, accessToken, after) : 0;
+  const replies = await repliesOn() ? await runReplies(account, accessToken, after) : 0;
 
   const listData = await listRes.json() as { messages?: { id: string }[] };
   const messageIds = listData.messages ?? [];
@@ -257,7 +257,23 @@ async function repliesOn(): Promise<boolean> {
   return (await prisma.appSetting.findUnique({ where: { key: REPLIES_KEY } }))?.value === "true";
 }
 
-export async function syncReplies(account: SyncableAccount, accessToken: string, after: number): Promise<number> {
+/**
+ * A mailbox's first reply run looks back sixty days, so whoever has already
+ * written back is not shown as silent. After that it follows the sync.
+ */
+const FIRST_REPLY_DAYS = 60;
+async function runReplies(account: SyncableAccount, accessToken: string, after: number): Promise<number> {
+  const key = `${REPLIES_KEY}.started.${account.id}`;
+  const started = await prisma.appSetting.findUnique({ where: { key } });
+  const from = started ? after : Math.min(after, Math.floor((Date.now() - FIRST_REPLY_DAYS * 86_400_000) / 1000));
+  const { added, ok } = await syncReplies(account, accessToken, from);
+  // Only once it has worked, or a failed first run would lose the sixty days.
+  // Running it twice is harmless: each message is stored once.
+  if (ok && !started) await prisma.appSetting.create({ data: { key, value: new Date().toISOString() } }).catch(() => {});
+  return added;
+}
+
+export async function syncReplies(account: SyncableAccount, accessToken: string, after: number): Promise<{ added: number; ok: boolean }> {
   const people = await prisma.lead.findMany({
     where: { deletedAt: null, OR: [{ leadType: { in: Array.from(NON_PARTICIPANT_TYPES) } }, CHASEABLE] },
     select: { id: true, email: true },
@@ -266,6 +282,7 @@ export async function syncReplies(account: SyncableAccount, accessToken: string,
   const byEmail = new Map(people.map(p => [p.email.trim().toLowerCase(), p.id] as const).filter(([e]) => /^[^\s@"(){}]+@[^\s@"(){}]+\.[^\s@"(){}]+$/.test(e)));
   const senders = Array.from(byEmail.keys());
   let added = 0;
+  let ok = true;
 
   for (let i = 0; i < senders.length; i += SENDERS_PER_QUERY) {
     const from = senders.slice(i, i + SENDERS_PER_QUERY).join(" OR ");
@@ -273,10 +290,10 @@ export async function syncReplies(account: SyncableAccount, accessToken: string,
     const headers = { Authorization: `Bearer ${accessToken}` };
     try {
       const list = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${q}&maxResults=100`, { headers });
-      if (!list.ok) { console.error("[gmail-replies] list failed", account.email, list.status); continue; }
+      if (!list.ok) { console.error("[gmail-replies] list failed", account.email, list.status); ok = false; continue; }
       for (const { id } of ((await list.json()) as { messages?: { id: string }[] }).messages ?? []) {
         const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`, { headers });
-        if (!res.ok) continue;
+        if (!res.ok) { ok = false; continue; }
         const msg = await res.json() as GmailMessage;
         const h = msg.payload.headers ?? [];
         const raw = getHeader(h, "From");
@@ -304,9 +321,9 @@ export async function syncReplies(account: SyncableAccount, accessToken: string,
         });
         added++;
       }
-    } catch (e) { console.error("[gmail-replies]", account.email, e); }
+    } catch (e) { ok = false; console.error("[gmail-replies]", account.email, e); }
   }
-  return added;
+  return { added, ok };
 }
 
 /** Every mailbox belonging to CRM admins, or to one person when given an id. */

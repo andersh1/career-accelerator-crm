@@ -77,12 +77,18 @@ export async function GET() {
       take: 8,
     }),
 
-    // Stale leads: active but not touched in 14+ days
+    // Applicants going quiet: open, nothing on the record for 14 days, and
+    // nothing planned. Judged by activity, not updatedAt, which any edit moves.
     prisma.lead.findMany({
-      where: { ...CHASEABLE, updatedAt: { lte: staleDate } },
+      where: {
+        ...CHASEABLE,
+        createdAt: { lte: staleDate },
+        activities: { none: { createdAt: { gt: staleDate } } },
+        tasks: { none: { completedAt: null } },
+      },
       select: {
-        id: true, firstName: true, lastName: true, email: true,
-        stage: true, priority: true, updatedAt: true,
+        id: true, firstName: true, lastName: true, email: true, stage: true, priority: true, updatedAt: true,
+        activities: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
       },
       orderBy: { updatedAt: "asc" },
       take: 10,

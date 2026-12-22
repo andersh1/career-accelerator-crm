@@ -21,6 +21,7 @@ interface LeadSummary {
   id: string; firstName: string; lastName: string; email: string;
   stage: string; priority: string; dealValue: number | null; updatedAt: string;
   _count?: { activities: number };
+  activities?: { createdAt: string }[];
 }
 interface ApplicationLead {
   id: string; firstName: string; lastName: string; email: string;
@@ -182,6 +183,26 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  const [settling, setSettling] = useState<string | null>(null);
+  const [settleError, setSettleError] = useState("");
+  /** Settle someone going quiet: plan a follow-up for them, or stop chasing. */
+  async function settle(lead: LeadSummary, how: "plan" | "park") {
+    setSettling(lead.id); setSettleError("");
+    const due = new Date(Date.now() + 3 * 86_400_000);
+    const res = await (how === "plan"
+      ? fetch(`/api/crm/leads/${lead.id}/tasks`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: `Check in with ${lead.firstName}`, dueAt: due.toISOString(), assignedTo: session?.user?.email }),
+        })
+      : fetch(`/api/crm/leads/${lead.id}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stage: "KEEP_IN_TOUCH" }),
+        })
+    ).catch(() => null);
+    setSettling(null);
+    if (!res?.ok) { setSettleError(`That did not save for ${lead.firstName}. Try again.`); return; }
+    await load();
+  }
 
   async function completeTask(taskId: string, leadId: string) {
     setCompleting(taskId);
@@ -482,35 +503,30 @@ export default function HomePage() {
             )}
           </div>}
 
-          {/* Stale leads */}
+          {/* Applicants going quiet. Every row can be settled here, or the list
+              only ever grows: that is how five people sat in it for months. */}
           {staleLeads.length > 0 && (
-            <div className="bg-white rounded-2xl border border-amber-200 overflow-hidden">
-              <div className="flex items-center justify-between px-5 py-4 border-b border-amber-100 bg-amber-50">
-                <h2 className="font-bold text-amber-800 flex items-center gap-2">
-                  <AlertTriangle size={15} className="text-amber-500" /> Needs Attention
-                  <span className="text-xs font-bold bg-amber-200 text-amber-800 px-2 py-0.5 rounded-full">{staleLeads.length}</span>
-                </h2>
-                <p className="text-[11px] text-amber-600">Not touched in 14+ days</p>
+            <div className="card overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#e4e0d6]">
+                <h2 className="font-bold" style={{ color: "#14211f" }}>Applicants going quiet</h2>
+                <p className="text-sm mt-0.5" style={{ color: "#5a6663" }}>Two weeks with no contact and nothing planned. Plan a follow-up, or let them go for now.</p>
               </div>
-              <div className="divide-y divide-amber-50">
-                {staleLeads.map(lead => (
-                  <Link key={lead.id} href={`/leads/${lead.id}`}
-                    className="flex items-center gap-3 px-5 py-3 hover:bg-amber-50/50 transition group">
-                    <div className={`w-2 h-2 rounded-full flex-shrink-0 ${PRIORITY_DOT[lead.priority]}`} />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold truncate group-hover:text-amber-700" style={{ color: "#14211f" }}>{lead.firstName} {lead.lastName}</p>
-                      <p className="text-xs" style={{ color: "#949598" }}>{lead.email}</p>
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${stageInfo(lead.stage).color}`}>
-                        {stageInfo(lead.stage).label}
-                      </span>
-                      <p className="text-xs text-amber-600 mt-0.5 font-medium">{daysAgo(lead.updatedAt)}d ago</p>
-                    </div>
-                    <ChevronRight size={14} className="transition flex-shrink-0 text-amber-300 group-hover:text-amber-500" />
-                  </Link>
-                ))}
-              </div>
+              <ul className="divide-y divide-[#e4e0d6]">
+                {staleLeads.map(lead => {
+                  const n = daysAgo(lead.activities?.[0]?.createdAt ?? lead.updatedAt);
+                  return (
+                    <li key={lead.id} className="flex items-center gap-3 flex-wrap px-5 py-3">
+                      <Link href={`/leads/${lead.id}`} className="flex-1 min-w-[160px]">
+                        <span className="block text-sm font-semibold" style={{ color: "#14211f" }}>{lead.firstName} {lead.lastName}</span>
+                        <span className="block text-sm" style={{ color: "#5a6663" }}>{stageInfo(lead.stage).label}, {n} days since contact</span>
+                      </Link>
+                      <button onClick={() => settle(lead, "plan")} disabled={settling === lead.id} className="text-sm font-semibold px-3 min-h-[40px] rounded-lg disabled:opacity-50" style={{ background: "#086c64", color: "#fff" }}>Follow up this week</button>
+                      <button onClick={() => settle(lead, "park")} disabled={settling === lead.id} className="text-sm font-semibold px-3 min-h-[40px] rounded-lg disabled:opacity-50" style={{ border: "1px solid #e4e0d6", color: "#14211f" }}>Keep in touch</button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {settleError && <p role="alert" className="px-5 py-3 text-sm" style={{ color: "#b45309" }}>{settleError}</p>}
             </div>
           )}
         </div>
